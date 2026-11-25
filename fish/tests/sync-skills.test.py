@@ -181,5 +181,121 @@ class SkillPruneTests(unittest.TestCase):
         self.assertFalse((self.home / "removed.txt").exists())
 
 
+class SkillSanitizeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="skill sanitize 'quoted' ")
+        self.addCleanup(self.temp.cleanup)
+        self.home = Path(self.temp.name).resolve()
+        self.shared = self.home / ".agents/skills"
+        self.shared.mkdir(parents=True)
+        self.env = {**os.environ, "HOME": str(self.home), "UPDATE": str(UPDATE)}
+
+    def write_skill(self, directory, content):
+        directory.mkdir(parents=True, exist_ok=True)
+        manifest = directory / "SKILL.md"
+        manifest.write_bytes(content.encode("utf-8"))
+        return manifest
+
+    def sanitize(self, success=True):
+        result = subprocess.run(
+            ["fish", "--no-config", "-c", 'source "$UPDATE"; __u_sanitize_skills'],
+            env=self.env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
+        return result
+
+    def parse_json_description(self, manifest):
+        for line in manifest.read_text(encoding="utf-8").splitlines():
+            if line.startswith("description: "):
+                return json.loads(line[len("description: "):])
+        self.fail(f"No description line in {manifest}")
+
+    def test_unquoted_colon_is_quoted_and_idempotent(self):
+        desc = "Works across hosts. Speak as the supercomputer: brief, no narration."
+        body = "# Supercomputer\n\nBody text.\n"
+        content = f"---\nname: supercomputer\ndescription: {desc}\n---\n\n{body}"
+        shared = self.write_skill(self.shared / "supercomputer", content)
+        claude = self.write_skill(self.home / ".claude/skills/supercomputer", content)
+
+        first = self.sanitize()
+        self.assertIn("~/.agents/skills/supercomputer/SKILL.md (quoted)", first.stdout)
+        self.assertIn("~/.claude/skills/supercomputer/SKILL.md (quoted)", first.stdout)
+        for manifest in (shared, claude):
+            self.assertEqual(self.parse_json_description(manifest), desc)
+            self.assertTrue(manifest.read_text(encoding="utf-8").endswith(body))
+
+        second = self.sanitize()
+        self.assertEqual(second.stdout, "")
+
+    def test_overlong_symlinked_description_is_truncated_within_utf16_limit(self):
+        target_dir = self.home / ".bailian/skills/long-skill"
+        chunk = "🚀 模型微调与部署 \"fine-tune\", "
+        long_desc = chunk * 60
+        manifest = self.write_skill(
+            target_dir,
+            "---\nname: long-skill\nmetadata:\n  version: \"1.0\"\ndescription: >-\n  "
+            + long_desc + "\n---\n\n# Body\n",
+        )
+        for root in (self.shared, self.home / ".pi/agent/skills"):
+            root.mkdir(parents=True, exist_ok=True)
+            (root / "long-skill").symlink_to(target_dir)
+
+        first = self.sanitize()
+        self.assertEqual(first.stdout.count("Fixed "), 1, first.stdout)
+        self.assertIn("truncated", first.stdout)
+        self.assertTrue((self.shared / "long-skill").is_symlink())
+        self.assertTrue((self.home / ".pi/agent/skills/long-skill").is_symlink())
+
+        parsed = self.parse_json_description(manifest)
+        utf16_units = len(parsed.encode("utf-16-le")) // 2
+        self.assertLessEqual(utf16_units, 1024)
+        self.assertTrue(parsed.endswith("…"))
+        self.assertIn("version: \"1.0\"", manifest.read_text(encoding="utf-8"))
+        self.assertEqual(self.sanitize().stdout, "")
+
+    def test_valid_and_outside_home_skills_are_untouched(self):
+        valid_text = (
+            "---\nname: valid\ndescription: >-\n  " + ("a" * 1024) + "\n"
+            "metadata:\n  items:\n    - description: \"nested: " + ("b" * 1100) + "\"\n---\n\nBody\n"
+        )
+        valid = self.write_skill(self.shared / "valid", valid_text)
+        doc_dir = self.shared / "docs-only"
+        doc_dir.mkdir()
+        lowercase_doc = doc_dir / "skill.md"
+        lowercase_text = "---\nname: doc\ndescription: bad: unquoted colon\n---\n"
+        lowercase_doc.write_text(lowercase_text, encoding="utf-8")
+
+        outside = tempfile.TemporaryDirectory(prefix="skill outside ")
+        self.addCleanup(outside.cleanup)
+        outside_dir = Path(outside.name).resolve() / "app-skill"
+        outside_text = "---\nname: app-skill\ndescription: bad: unquoted colon\n---\n"
+        outside_manifest = self.write_skill(outside_dir, outside_text)
+        (self.shared / "app-skill").symlink_to(outside_dir)
+
+        result = self.sanitize()
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(valid.read_text(encoding="utf-8"), valid_text)
+        self.assertEqual(lowercase_doc.read_text(encoding="utf-8"), lowercase_text)
+        self.assertEqual(outside_manifest.read_text(encoding="utf-8"), outside_text)
+
+    def test_non_description_yaml_error_fails_without_modifying_file(self):
+        broken = "---\nname: bad: key\ndescription: Valid text\n---\n"
+        manifest = self.write_skill(self.shared / "broken", broken)
+
+        result = self.sanitize(success=False)
+        self.assertIn("Failed to sanitize", result.stderr)
+        self.assertEqual(manifest.read_text(encoding="utf-8"), broken)
+
+    def test_broken_block_scalar_and_crlf_preserved(self):
+        content = "---\r\nname: tabbed\r\ndescription: >-\r\n\tRuns jobs: fast\r\nlicense: MIT\r\n---\r\n\r\nBody\r\n"
+        manifest = self.write_skill(self.shared / "tabbed", content)
+
+        result = self.sanitize()
+        self.assertIn("(quoted)", result.stdout)
+        updated = manifest.read_bytes().decode("utf-8")
+        self.assertIn("\r\nlicense: MIT\r\n---\r\n\r\nBody\r\n", updated)
+        self.assertEqual(self.parse_json_description(manifest), "Runs jobs: fast")
+
+
 if __name__ == "__main__":
     unittest.main()

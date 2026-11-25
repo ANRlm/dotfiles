@@ -1,0 +1,142 @@
+{
+  "enabled": {
+    "doc": "整个扩展的总开关",
+    "when": "始终"
+  },
+  "style": {
+    "doc": "所有框的边缘画法：`rail`（只留上下两条横线）或 `frame`（圆角边框）",
+    "when": "始终"
+  },
+  "icons": {
+    "doc": "在框、行和消息标签上显示 Nerd Font 图标，复制按钮也用图标（关闭时显示单词 `copy`）。引用块的复制按钮始终是图标：它前面只有一个字符的位置",
+    "when": "始终。关闭后用户消息没有标签，时间也随之消失"
+  },
+  "userMessageStyle": {
+    "doc": "你的消息单独使用的样式：`frame`、`rail` 或 `off`（Pi 原生外观）。不设置时跟随 `style`",
+    "when": "始终"
+  },
+  "userMessageAlign": {
+    "doc": "你的消息靠左（`left`）或靠右（`right`）。长消息占满整行，除非 `userMessageMaxWidth` 限制了宽度",
+    "when": "两种样式下都会移动消息和它的标签。`off` 时忽略"
+  },
+  "userMessageMaxWidth": {
+    "doc": "你的消息文字换行前的最大宽度，边缘会贴合这个较窄的列：`\"auto\"` 是整行，`0.7` 是整行的比例，`88` 是列数。其他值都按 `\"auto\"` 处理",
+    "when": "`userMessageStyle` 不为 `off` 时。标签比上限宽时，消息仍会加宽到容纳标签"
+  },
+  "userMessageFill": {
+    "doc": "让你的消息的边缘占满整行（和其他界面一样），而不是贴合文字。文字仍在 `userMessageMaxWidth` 处换行",
+    "when": "`userMessageStyle` 不为 `off` 时"
+  },
+  "userMessageTime": {
+    "doc": "显示消息的发送时间（`14:06`，不是今天的消息带日期）。最终回复边框上的时间不受影响",
+    "when": "需要开启 `icons`，且 `userMessageStyle` 不为 `off`"
+  },
+  "collapseTurns": {
+    "doc": "把一整轮的过程折叠成一行。`afterRun` 等这一轮结束后折叠，`live` 运行中就折叠并保留最新的助手文字，`off` 从不折叠",
+    "when": "始终，与是否分组无关"
+  },
+  "finalReplyStyle": {
+    "doc": "最终回复单独使用的样式：`frame`、`rail` 或 `off`。不设置时跟随 `style`。上边缘显示服务商图标、模型名和时间。0.9 之前的 `frameFinalReply` 仍可用：`true` 等于 `frame`，`false` 等于 `off`",
+    "when": "一轮结束后，且只作用于最终的文字回复。与 `collapseTurns`、`frameMessages` 无关"
+  },
+  "messageTimeFormat": {
+    "doc": "消息上边缘的时间格式。`auto` 是时钟，不是今天的消息带日期。其他值是由 `YYYY`、`M`、`MM`、`D`、`DD`、`H`、`HH`、`mm`、`ss` 和普通文字组成的模板，例如 `\"M月D日 HH:mm:ss\"`。这些字母总被当作占位符，所以 `Mon` 这样的词不会原样保留",
+    "when": "所有显示时间的地方：由 `finalReplyStyle` 绘制的最终回复，以及开启 `userMessageTime` 的用户消息"
+  },
+  "messageHeaderStyle": {
+    "doc": "消息上边缘如何排列「谁」和「何时」。`inline`：`╭─ model 13:09 ───╮`。`split`：`╭── model ── 13:09 ───╮`",
+    "when": "有标签的地方：由 `finalReplyStyle` 绘制的最终回复，以及开启 `icons` 的用户消息。没有时间可分隔或边缘太窄时，`split` 看起来和 `inline` 一样"
+  },
+  "frameMessages": {
+    "doc": "按 `style` 绘制压缩、分支和自定义消息，以及你自己的 `!` / `!!` 命令",
+    "when": "其他扩展自行渲染的自定义消息保留它的内容行、去掉底色。不影响你的消息、最终回复和工具框：它们的样式由各自的键控制"
+  },
+  "messageBorderColors": {
+    "doc": "每种消息的边框颜色，与默认值合并",
+    "when": "`/skill` 调用属于用户消息，使用 `user`；不再读取 `skill` 键。`assistant` 给最终回复的边缘、其代码块的横线和展开后的运行线上色（上边缘的模型名保持 `accent`），需要 `finalReplyStyle` 或 `collapseTurns`。`user` 给你的消息的每条边和你的 `!` 命令上色，与样式无关。其余需要 `frameMessages`"
+  },
+  "groupTools": {
+    "doc": "把两段助手文字之间（或用户消息之后）的工具调用折叠成一行摘要。点击展开为每个调用一行，点某一行看它的输出，点 `▾` 标题收起。`false` 时每个调用都有自己的框（程序类工具的框仍显示为调用列表）",
+    "when": "始终"
+  },
+  "groupOpen": {
+    "doc": "新的分组默认展开（`▾` 标题，每个调用一行）。只影响分组出现时的状态：点击标题或 `ctrl+o` 全部折叠后保持折叠，不会保存",
+    "when": "需要 `groupTools`"
+  },
+  "toolRowLines": {
+    "doc": "展开的分组中每个调用最多占几行。设为 `2` 时，一行放不下的调用会续到第二行；放得下的仍占一行",
+    "when": "需要 `groupTools`"
+  },
+  "alwaysShowTools": {
+    "doc": "从不折叠的工具：它们保留自己的框，并结束前面的分组。`[]` 让 edit 和 write 也像其他工具一样折叠",
+    "when": "需要 `groupTools`；关闭时每个工具本来就有自己的框。折叠的一轮仍会隐藏这些框"
+  },
+  "highlightBash": {
+    "doc": "给 bash 命令做语法高亮，包括 shell `-c` 后面的脚本",
+    "when": "需要 pi 1.3"
+  },
+  "bashResultLines": {
+    "doc": "折叠的 bash 框中显示的输出行数。Pi 自己的值是 5，不可设置。`0` 表示展开前不显示输出",
+    "when": "需要 pi 1.3。失败的命令保留 Pi 的预览。`ctrl+o` 显示全部"
+  },
+  "writeLines": {
+    "doc": "折叠的 write 框中显示的文件行数。`0` 只保留标题",
+    "when": "需要 pi 1.3。`ctrl+o` 显示全部"
+  },
+  "splitDiff": {
+    "doc": "把 edit 的 diff 画成左右两栏，带行号、色条，改动的行有底色。也决定回复中的 `diff` 代码块是否分栏。`false` 时使用 Pi 的统一 diff",
+    "when": "宽度不小于 `splitDiffMinWidth` 的 `edit` 框，以及同样宽度下的 `diff` 代码块；更窄时使用统一格式。其他扩展注册的 `edit` 只要结果带有 `diff`，也会分栏"
+  },
+  "splitDiffMinWidth": {
+    "doc": "框的宽度低于这个值时，分栏改为 Pi 的统一 diff",
+    "when": "需要 `splitDiff`"
+  },
+  "diffLines": {
+    "doc": "折叠的 edit 框中显示的 diff 行数，从第一处改动上方三分之一预算处开始，下面显示 `… (N more lines, M total, ctrl+o to expand)`。`0` 只保留摘要行",
+    "when": "只在分栏绘制时生效。Pi 的统一 diff 没有行数限制，所以 `splitDiff: false` 或框较窄时，长 diff 会完整显示"
+  },
+  "diffContext": {
+    "doc": "edit 在每处改动两侧保留的未改动行数，`0` 到 `4`。Pi 写入 4 行，其余折叠为 `...`；可以再减少，但无法加回",
+    "when": "edit 框（分栏或 Pi 的统一 diff），以及程序调用列表中的 edit"
+  },
+  "codeBlocks": {
+    "doc": "把回复中的围栏代码块画成一个区段：两行围栏变成横线，开头那条标有语言和复制按钮（`├─ fish 󰆒 ────┤`），并与回复的边框或横线相接。代码行仍由 Pi 绘制。点击按钮复制代码块，成功后短暂显示对勾。`diff` 块改为左右分栏（开关和宽度与 edit 的 diff 相同）；highlight.js 不支持的语言（`fish`、`.env`、TOML）使用最接近的语法。`false` 保留 Pi 自己的围栏",
+    "when": "由 tidy 绘制的助手回复（需要 `collapseTurns` 或 `finalReplyStyle`）。Markdown 没有 `renderToken` 的 Pi 版本保留自己的代码块，tidy 会在会话开始时提示一次。`icons: false` 时按钮是单词 `copy`"
+  },
+  "renderMarkdown": {
+    "doc": "把 Markdown 文件渲染出来而不是显示源码：标题、列表、引用、链接和代码块使用主题颜色，包括数学公式。适用于 `.md`、`.markdown`、`.mdx`、`.rmd`",
+    "when": "`write` 调用的预览，以及展开后的 `read` 结果。`false` 时像 Pi 一样显示高亮的源码"
+  },
+  "renderLatex": {
+    "doc": "高亮 LaTeX 源码（`%` 注释、`\\command`、`{}`/`[]` 定界符、`$…$`），并在 Pi 的 `renderLatex` 能处理时把数学公式画成 Unicode（`α + β = ─`、`xᵢ²`、竖排分数），不能处理时保留源码行。还会把消息中裸露的行间公式环境（`\\begin{equation}`、`\\begin{align*}`、`\\begin{cases}` 等）包进 `$$…$$`，让 Pi 能够渲染。适用于 `.tex`、`.latex`、`.ltx`、`.sty`、`.cls`、`.bib`",
+    "when": "`read` 和 `write` 框、`tex` / `latex` 代码块、`.tex` 的 diff，以及 tidy 绘制的每条消息。`false` 时不处理源码，公式交给 Pi"
+  },
+  "toolColors": {
+    "doc": "每个工具成功时的边框颜色。执行中保持灰色，出错为红色，未列出的工具使用 `accent`。这个映射会**整体替换**默认值，所以 `{}` 等于关闭按工具上色",
+    "when": "工具框，以及摘要行和分组行上每个工具的图标"
+  },
+  "thinkingColor": {
+    "doc": "思考图标、`N thoughts` 计数和展开的思考框的颜色",
+    "when": "始终，与是否分组无关"
+  },
+  "hexSwatches": {
+    "doc": "在消息提到的每个颜色前画一个用该颜色填充的 `●`（`● #7f849c`）。支持十六进制（3 到 8 位，忽略透明度）、`rgb()` / `rgba()` 和 `hsl()` / `hsla()`；不支持 CSS 颜色名（`red` 是普通单词），也不支持四位的 `#7250`（那是 PR 编号）。代码块、行内代码、链接和思考内容不处理",
+    "when": "tidy 绘制文字的每条消息。`false` 时 Markdown 保持 Pi 渲染的样子"
+  },
+  "backgroundJobs": {
+    "doc": "启动了后台任务的调用，在它那一行和摘要中显示任务的实时状态。运行中的任务折叠后仍保留一行，结束后随之折叠。转圈图标在任务的前 5 分钟每秒转一次，之后静止",
+    "when": "需要 pi-processes 和 `groupTools`：状态显示在分组的行上，所以 `alwaysShowTools` 中的工具没有地方显示"
+  },
+  "hideJobNotifications": {
+    "doc": "任务所在的行已经显示了通知内容时，不再单独绘制该任务的通知（`[process] \"ticker\" matched stdout: READY`）。行里放不下的匹配日志，显示在分组内该任务下方的一行，折叠的一轮会统计它们（`· 2 matched`）。模型仍然收到每条消息",
+    "when": "需要 `backgroundJobs` 和 `groupTools`。任务还没有对应行的通知（来自其他会话、`/reload` 重新渲染之前、未加载 pi-processes）保留自己的块，不会丢失"
+  },
+  "dedupeErrors": {
+    "doc": "Pi 每次重试都会输出一行自己的错误（请求失败、扩展抛出异常）。把重复的错误合并到第一行并标为 `×N`，再给这一行加框（`╭─ error ×3 ─╮`）。Pi 放弃重试时，由它的「Retry failed after N attempts」替换",
+    "when": "只处理错误行。警告、提示和中止保持 Pi 的画法"
+  },
+  "cleanCopy": {
+    "doc": "选中复制或按复制键时，去掉 tidy 的边框和横线。上边框的标签是文件名时保留：`write` 或 `edit` 框的路径正是你想拖选的内容",
+    "when": "只对 Pi 的全屏选择生效。终端自己的选择（按住 shift 或 option 拖动）不经过 tidy。`rail` 样式且 `icons: false` 的用户消息没有标签，无法与模型写的横线区分，所以横线会保留"
+  }
+}

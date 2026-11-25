@@ -100,6 +100,178 @@ function __u_brewfile_merge --argument-names brewfile
     printf '%s\n' $lines >$brewfile
 end
 
+# Fix upstream SKILL.md descriptions that break Pi YAML parsing or exceed 1024 UTF-16 units.
+function __u_sanitize_skills
+    ruby -rdate -rjson -rtempfile -ryaml -e '
+LIMIT = 1024
+
+def utf16_len(s)
+  s.encode("UTF-16LE").bytesize / 2
+end
+
+def truncate_utf16(s)
+  return s if utf16_len(s) <= LIMIT
+  trimmed = s.strip
+  return trimmed if utf16_len(trimmed) <= LIMIT
+  units = 0
+  cut = 0
+  trimmed.each_char.with_index do |ch, i|
+    w = ch.ord > 0xFFFF ? 2 : 1
+    break if units + w > LIMIT - 1
+    units += w
+    cut = i + 1
+  end
+  head = trimmed[0, cut]
+  ["。", ". ", "；", "; ", "，", ", ", "、", " "].each do |sep|
+    pos = head.rindex(sep)
+    if pos && pos > [0, head.length - 120].max
+      head = head[0, pos]
+      break
+    end
+  end
+  head = head.sub(%r{[ \t\r\n,.;:，。；：、/-]+\z}, "")
+  head = trimmed[0, cut] if head.empty?
+  head + "…"
+end
+
+def desc_span(lines)
+  idx = lines.index { |l| l.match?(/\Adescription:[ \t]*/) }
+  return nil unless idx
+  j = idx + 1
+  j += 1 while j < lines.length && (lines[j].strip.empty? || lines[j].start_with?(" ", "\t"))
+  end_idx = j
+  end_idx -= 1 while end_idx > idx + 1 && lines[end_idx - 1].strip.empty?
+  [idx, end_idx]
+end
+
+def raw_desc(lines, idx, end_idx)
+  head = lines[idx].sub(/\Adescription:[ \t]*/, "").strip
+  parts = head.match?(/\A[>|](?:[1-9]?[-+]?|[-+]?[1-9]?)(?:[ \t]+#.*)?\z/) && end_idx > idx + 1 ? [] : [head]
+  parts.concat(lines[(idx + 1)...end_idx].map(&:strip))
+  out = []
+  blanks = 0
+  parts.each do |s|
+    if s.empty?
+      blanks += 1 unless out.empty?
+    else
+      unless out.empty?
+        out << (blanks > 0 ? "\n" * blanks : " ")
+        blanks = 0
+      end
+      out << s
+    end
+  end
+  out.join
+end
+
+def parse_fm(text)
+  YAML.safe_load(text + "\n", permitted_classes: [Date, Time], aliases: true)
+end
+
+def write_atomic(path, content)
+  mode = File.stat(path).mode & 0o777
+  tmp = Tempfile.new([".SKILL.md.", ".tmp"], File.dirname(path))
+  tmp_path = tmp.path
+  begin
+    tmp.binmode
+    tmp.write(content.encode("UTF-8"))
+    tmp.close
+    File.chmod(mode, tmp_path)
+    File.rename(tmp_path, path)
+  rescue Exception
+    tmp.close unless tmp.closed?
+    File.unlink(tmp_path) if File.exist?(tmp_path)
+    raise
+  end
+end
+
+def sanitize_file(rp, home_real)
+  raw = File.read(rp, mode: "rb", encoding: "UTF-8")
+  m = raw.match(/\A(\uFEFF?---[ \t]*\r?\n)(.*?)(\r?\n---[ \t]*(?:\r?\n|\z))/m)
+  return unless m
+  eol = m[1].include?("\r\n") ? "\r\n" : "\n"
+  fm_norm = m[2].gsub("\r\n", "\n").gsub("\r", "\n")
+  fm_lines = fm_norm.split("\n", -1)
+  span = desc_span(fm_lines)
+  return unless span
+  idx, end_idx = span
+
+  needs_quote = false
+  begin
+    data = parse_fm(fm_norm)
+    return unless data.is_a?(Hash) && data.key?("description")
+    desc = data["description"]
+    unless desc.is_a?(String)
+      desc = raw_desc(fm_lines, idx, end_idx)
+      needs_quote = true
+    end
+  rescue Psych::SyntaxError
+    desc = raw_desc(fm_lines, idx, end_idx)
+    needs_quote = true
+  end
+  return if desc.empty?
+
+  orig_len = utf16_len(desc)
+  too_long = orig_len > LIMIT
+  return unless needs_quote || too_long
+
+  new_desc = too_long ? truncate_utf16(desc) : desc
+  new_lines = fm_lines.dup
+  new_lines[idx...end_idx] = ["description: " + new_desc.to_json]
+  parse_fm(new_lines.join("\n"))
+
+  updated = m[1] + new_lines.join(eol) + raw[m.begin(3)..-1]
+  write_atomic(rp, updated)
+  reasons = []
+  reasons << "quoted" if needs_quote
+  reasons << "truncated #{orig_len}->#{utf16_len(new_desc)}" if too_long
+  shown = rp.start_with?(home_real + File::SEPARATOR) ? "~/" + rp[(home_real.length + 1)..-1] : rp
+  puts "  Fixed #{shown} (#{reasons.join(", ")})"
+end
+
+home = File.expand_path("~")
+home_real = File.realpath(home)
+roots = [
+  File.join(home, ".agents", "skills"),
+  File.join(home, ".pi", "agent", "skills"),
+  File.join(home, ".claude", "skills"),
+]
+seen_files = {}
+failed = 0
+roots.each do |root|
+  next unless Dir.exist?(root)
+  stack = [root]
+  seen_dirs = {}
+  while (dir = stack.pop)
+    rdir = File.realpath(dir) rescue next
+    next if seen_dirs[rdir]
+    seen_dirs[rdir] = true
+    entries = Dir.children(dir) rescue next
+    skill = File.join(dir, "SKILL.md")
+    if entries.include?("SKILL.md") && File.file?(skill)
+      rp = File.realpath(skill) rescue next
+      next if seen_files[rp]
+      seen_files[rp] = true
+      next unless rp == home_real || rp.start_with?(home_real + File::SEPARATOR)
+      begin
+        sanitize_file(rp, home_real)
+      rescue => err
+        warn "  Failed to sanitize #{rp}: #{err.message}"
+        failed = 1
+      end
+    else
+      entries.sort.reverse_each do |e|
+        next if e.start_with?(".")
+        full = File.join(dir, e)
+        stack << full if File.directory?(full)
+      end
+    end
+  end
+end
+exit failed
+'
+end
+
 function __u_sync_skills
     set -l shared "$HOME/.agents/skills"
     test -d "$shared"; or return 1
@@ -263,6 +435,7 @@ function u --description "Update global tools, applications and plugins"
         __u_has bl; and __u_run "Bailian skills updated" bl skill init --quiet
         # The skill text follows the rex CLI; setup only refreshes the stub and session hooks.
         __u_has rex; and __u_run "Rex agent setup refreshed" rex skill setup </dev/null
+        __u_run "Skill manifests sanitized" __u_sanitize_skills
     else
         echo "  $shared not found, shared skills skipped"
     end

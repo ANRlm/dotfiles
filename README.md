@@ -11,6 +11,7 @@ Apple Silicon macOS 个人配置
 | [git/](git/)、[lazygit/](lazygit/) | Git 与 lazygit |
 | [starship/](starship/) | 提示符 |
 | [mise/](mise/) | 按项目切换 Node 版本 |
+| [pi-tidy-config/](pi-tidy-config/) | pi-tidy 可视化配置：`python3 pi-tidy-config/server.py` |
 | [Brewfile](Brewfile) | 软件清单 |
 
 ## 安装

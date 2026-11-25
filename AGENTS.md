@@ -48,14 +48,12 @@ ln -s ~/dotfiles/lazygit/config.yml "$HOME/Library/Application Support/lazygit/c
 
 ```fish
 ya pkg install
-pi install npm:billion-context
 pi install npm:pi-web-access
 pi install npm:pi-subagents
 pi install npm:@narumitw/pi-starship
 pi install npm:pi-btw
-pi install npm:@narumitw/pi-stamp
 pi install npm:@juicesharp/rpiv-ask-user-question
-pi install npm:@juicesharp/rpiv-todo
+pi install npm:pi-tidy
 ```
 
 完成标准：以上命令都返回 0。
@@ -118,6 +116,7 @@ bl skill init
 npx clawhub --workdir ~/.agents --dir skills install @tencent-adm/tencentcloud-api-skill
 rex skill setup
 ln -s "$HOME/Library/Mobile Documents/com~apple~CloudDocs/Agent Skills/cchost" ~/.agents/skills/cchost
+__u_sanitize_skills
 __u_sync_skills
 ```
 
@@ -134,6 +133,8 @@ __u_sync_skills
 | rex | 存根，内容每次从 `rex` 命令读取。`rex skill setup` 还给 Claude Code、Codex 装会话启动钩子，Codex 的钩子由本人在 `/hooks` 中信任 |
 
 `__u_sync_skills` 递归查找共享目录的 `SKILL.md`（含 `@tencent-adm/...` 作用域目录），在 `~/.claude/skills` 建同名链接，已有正确链接不动；继承的 `CLAUDE_CONFIG_DIR` 不改变同步目标。user 作用域 Claude 插件自带的 skill 不建链接，已有的删除。遇到同名目录、指向别处的链接或坏链接时报告冲突并返回失败，不覆盖文件；冲突交本人确认。
+
+`__u_sanitize_skills` 扫描 `~/.agents/skills`、`~/.pi/agent/skills`、`~/.claude/skills` 中 `$HOME` 内的 `SKILL.md`（区分大小写，按真实路径去重，跳过 `$HOME` 外文件），用系统 `ruby` 将导致 YAML 解析失败或非字符串的 `description` 改为 JSON 引号串，并将超过 1024 UTF-16 码元的 `description` 截断加 `…`，消除 Pi 启动时的 skill 警告。
 
 百炼 skill 里有名为 `skill.md` 的文档页；macOS 路径不区分大小写，Grok 把其中两页当成 skill（Codex、Pi 只认 `SKILL.md`）。在 `~/.grok/config.toml` 末尾加：
 
@@ -211,15 +212,14 @@ ponytail、mattpocock 四个 Agent 都装；context7（文档查询 MCP）和 an
 | --- | --- |
 | `@narumitw/pi-starship` | 状态栏，见下文 |
 | `pi-btw` | `/btw <问题>`（别名 `/side`）开带工具的并行子会话，不打断主线程。`/btw:tangent` 不继承上下文，`/btw:ask` 只读；`/btw:inject` 或 `/btw:summarize` 注回主对话，否则不进主上下文 |
-| `billion-context` | 上下文压缩：`compress`、`decompress`、`search_context`、`acp_status`、`acp_cache`，把已消耗的对话换成摘要。配置 `~/.pi/agent/billion-context.json`，缺省用默认值 |
 | `pi-web-access` | 联网：`web_search`、`fetch_content`、`get_search_content`、`source_check`。provider 和代理读 `~/.pi/agent/web-search.json`，缺省用环境变量或默认 provider；缓存在 `~/.pi/agent/web-search-cache/` |
 | `pi-subagents` | `subagent` 委派子会话，配 `bg_wait`、`contact_supervisor`、`subagent_supervisor`；附 `council-mode`、`pi-subagents` 两个 skill，用法见包内 `docs/` 和 `/subagents-guide` |
-| `@narumitw/pi-stamp` | 消息右侧时间戳，可选响应耗时、模型、用量、工具耗时；只写会话记录，不进模型上下文 |
 | `@juicesharp/rpiv-ask-user-question` | `ask_user_question`：结构化选项弹窗，最多四题，每题可自定义答案 |
-| `@juicesharp/rpiv-todo` | `todo` 工具和 `/todos`：输入框上方常驻任务面板，列表从对话重建 |
+| `pi-tidy` | 工具调用折叠：一轮回复的工具调用收成一行，点击展开；编辑 diff、失败和运行中的任务保持可见。图标需 Nerd Font；选项在 `~/.pi/agent/settings.json` 的 `tidy` 对象，改后 `/reload` |
 
-- 两个 rpiv 包带入 `@juicesharp/rpiv-config` 和 `rpiv-i18n`（`/languages`），不是独立条目。
-- 不用 `@narumitw/pi-plan-mode`：它默认拦截其他扩展的工具，进入 `/plan` 后 `todo`、`ask_user_question` 失效，除非在 `/plan tools` 中逐个启用。
+- `pi-tidy` 的选项用 [pi-tidy-config/](pi-tidy-config/) 可视化调节：`python3 ~/dotfiles/pi-tidy-config/server.py` 在浏览器打开选项表和实时预览。选项表从已安装 pi-tidy 的 README 解析；预览是 pty 中的真实 pi 用临时配置渲染示例会话，不读写本机会话和凭证；保存只替换 `~/.pi/agent/settings.json` 的 `tidy` 键，原文件备份为 `settings.json.bak`，保存后在 Pi 中 `/reload`。页面从 jsDelivr 加载 xterm.js。改了它就运行 `python3 pi-tidy-config/test.py`。
+- `rpiv-ask-user-question` 带入 `@juicesharp/rpiv-config`，不是独立条目。
+- 不用 `@narumitw/pi-plan-mode`：它默认拦截其他扩展的工具，进入 `/plan` 后 `ask_user_question` 失效，除非在 `/plan tools` 中启用。
 - `pi-starship` 的配置在 `~/.pi/agent/pi-starship.toml`，不在本仓库。没有配置文件时保留 Pi 原生 footer，在 `/starship` 中选定预设或保存后才接管。`/starship` 预览预设、管理 profile、开配置会话；`/starship settings` 编辑 TOML；`/starship status` 看生效来源和诊断；`/starship help` 看字段说明；改写字段用包内 skill `/skill:configure-pi-starship`。它和 `@narumitw/pi-statusline`、`pi-powerline-footer` 占同一个 footer，同时装只有最后加载的生效。
 
 ## 更新
@@ -235,13 +235,14 @@ ponytail、mattpocock 四个 Agent 都装；context7（文档查询 MCP）和 an
    4. `thcli +connect --target ~/.agents/skills`
    5. `bl skill init`：重装全部 `bailian-*`，含新增的；`bl skill update` 不修复本地改过的文件，不用。
    6. `rex skill setup`：刷新 Rex 的 skill 存根和钩子。
-   7. `aliyun plugin update`：更新 aliyun-cli 全部插件，含 AgentLoop。
-   8. `__u_sync_skills`，再更新 Claude 插件市场和插件：user 作用域直接更新；project / local 作用域进入对应项目目录更新，目录不存在时跳过。
-   9. `codex plugin marketplace upgrade`
-   10. `pi update --extensions`：更新 `~/.pi/agent/settings.json` 中全部 Pi 包。
-   11. `grok plugin update`
+   7. `__u_sanitize_skills`：修正 `$HOME` 内 `SKILL.md` 中破坏 YAML 解析或超过 1024 字符的 `description`。
+   8. `aliyun plugin update`：更新 aliyun-cli 全部插件，含 AgentLoop。
+   9. `__u_sync_skills`，再更新 Claude 插件市场和插件：user 作用域直接更新；project / local 作用域进入对应项目目录更新，目录不存在时跳过。
+   10. `codex plugin marketplace upgrade`
+   11. `pi update --extensions`：更新 `~/.pi/agent/settings.json` 中全部 Pi 包。
+   12. `grok plugin update`
 
-   `~/.agents/skills` 不存在时跳过 1–6 和 `__u_sync_skills`。
+   `~/.agents/skills` 不存在时跳过 1–7 和 `__u_sync_skills`。
 
 4. **uv** 缓存清理、**Mac App Store** 应用。
 5. **Yazi** 插件（最多重试三次），最后 **Mole** 清理。

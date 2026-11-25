@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 UPDATE_SCRIPT = r'''
 source "$AUDIT_ROOT/fish/functions/u.fish"
-for name in brew npm pnpm mise npx thcli bl aliyun tccli rex codex pi grok uv mas ya mo bash __u_brewfile_merge __u_sync_skills __u_add_skill_families
+for name in brew npm pnpm mise npx thcli bl aliyun tccli rex codex pi grok uv mas ya mo bash __u_brewfile_merge __u_sync_skills __u_add_skill_families __u_sanitize_skills
     eval "function $name; return 0; end"
 end
 # Pretend the CLIs in $MISSING are not installed, even if the machine has them.
@@ -54,7 +54,9 @@ class RuntimeTests(unittest.TestCase):
                 self.assertNotIn('All updated', result.stdout)
 
     def test_empty_lists_succeed_and_plugins_are_deduplicated(self):
-        self.assertEqual(self.update().returncode, 0)
+        empty = self.update()
+        self.assertEqual(empty.returncode, 0, empty.stderr)
+        self.assertIn('Skill manifests sanitized', empty.stdout)
         result = self.update(CLAUDE_LIST='[{"id":"a@market"},{"id":"a@market"},{"id":"local@skills-dir"}]')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.count('UPDATED claude a@market'), 1)
@@ -175,6 +177,7 @@ __u_npm_update
         result = self.update(MISSING='claude codex pi grok aliyun uv mas ya mo')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('shared skills skipped', result.stdout)
+        self.assertNotIn('Skill manifests sanitized', result.stdout)
         for name in ('claude', 'codex', 'pi', 'grok', 'mo'):
             self.assertIn(f'{name} not installed, skipped', result.stdout)
         self.assertNotIn('UPDATED claude', result.stdout)
