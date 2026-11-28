@@ -100,8 +100,9 @@ skill 统一放在共享目录 `~/.agents/skills`：
 | bl（百炼） | `npm install -g --allow-scripts=bailian-cli bailian-cli`（不用 pnpm） | `bl auth login --console`，再 `bl auth status --output json` 确认 |
 | ego lite | 从[官网](https://lite.ego.app/)下载 `ego lite.app` | 在应用中完成首次引导，它把 `ego-browser` 放进 `~/.local/bin` |
 | Rex | 安装 `Rex Beta.app` | 打开一次应用，`rex` 命令随应用提供 |
+| Antigravity CLI（`agy`） | Brewfile；再 `uv tool install 'litellm[proxy]'`（cchost 网关，见[下文](#antigravity-cliagy)） | 用 cchost skill 装好 claudecode 的 Key |
 
-完成标准：`aliyun version`、`tccli --version`、`lark-cli --version`、`thcli --version`、`bl --version` 都能运行；`aliyun plugin list` 含 `aliyun-cli-agentloop`；`command -v ego-browser rex` 有输出；本人已确认首次配置。
+完成标准：`aliyun version`、`tccli --version`、`lark-cli --version`、`thcli --version`、`bl --version` 都能运行；`aliyun plugin list` 含 `aliyun-cli-agentloop`；`command -v ego-browser rex litellm` 有输出；本人已确认首次配置。
 
 ### A2. Skill
 
@@ -222,6 +223,19 @@ ponytail、mattpocock 四个 Agent 都装；context7（文档查询 MCP）和 an
 - 不用 `@narumitw/pi-plan-mode`：它默认拦截其他扩展的工具，进入 `/plan` 后 `ask_user_question` 失效，除非在 `/plan tools` 中启用。
 - `pi-starship` 的配置在 `~/.pi/agent/pi-starship.toml`，不在本仓库。没有配置文件时保留 Pi 原生 footer，在 `/starship` 中选定预设或保存后才接管。`/starship` 预览预设、管理 profile、开配置会话；`/starship settings` 编辑 TOML；`/starship status` 看生效来源和诊断；`/starship help` 看字段说明；改写字段用包内 skill `/skill:configure-pi-starship`。它和 `@narumitw/pi-statusline`、`pi-powerline-footer` 占同一个 footer，同时装只有最后加载的生效。
 
+### Antigravity CLI（agy）
+
+[fish/functions/agy.fish](fish/functions/agy.fish) 中的 `agy` 函数让 agy 经本机 LiteLLM 网关使用 cchost 的 Gemini 订阅模型。cchost 只在 `/v1/messages` 上提供这些模型，agy 只发 `/v1/chat/completions` 或 Gemini 原生请求，由 LiteLLM 转换协议。
+
+- 每次运行先从 `~/.local/bin/claudecode-cchost-api-key-helper` 读取 Key。网关未运行或不接受这个 Key 时，在 `127.0.0.1:4000` 重启 LiteLLM，之后网关常驻，日志在 `~/Library/Logs/agy-gateway.log`。再设 `AGY_LLM_GATEWAY_URL`、`AGY_LLM_GATEWAY_WIRE_PROTOCOL=openai`、`AGY_LLM_GATEWAY_API_KEY` 运行 agy。cchost Key 同时是 LiteLLM 的 master key，不写进文件。
+- 模型清单在 [agy-gateway/config.yaml](agy-gateway/config.yaml)，cchost 新增 Gemini 模型时在这里加一行。agy 把已知 Gemini ID 的推理后缀拆成 `reasoning_effort` 发送（`xhigh` 不带该字段），[agy-gateway/cchost_effort.py](agy-gateway/cchost_effort.py) 拼回 cchost 的完整 ID；裸模型名优先回退到 `xhigh`，没有该档位时回退到 `low`。裸 Flash、Carbon、Argon 和 Hydrogen Sonar 的内部请求使用可用的 Low 模型。网关将完整消息交给上游。
+- cchost Gemini 有时省略 AGY `run_command` 所需的 `toolSummary`。网关在流式工具调用返回 AGY 前补齐这个摘要，避免命令在 AGY 本地校验阶段被拒绝。
+- Fish 中的 `agy` 包装函数为 AGY 传入 [agy-gateway/statusline-cchost.sh](agy-gateway/statusline-cchost.sh)，在内置状态栏下按 `#1 · 5h 95% · 7d 87%` 的格式显示各 Gemini 账号的剩余额度。脚本只读本地缓存，额度刷新在后台执行并有超时，不启动 pty 或等待 AGY 子进程。
+- 只有 Fish 中的 `agy` 走 cchost；`command agy`、zsh 和 ACP 客户端直接运行 `/opt/homebrew/bin/agy`，用 agy 自己的登录。
+- Gemini 订阅模型看不了图；推理强度由 ID 后缀决定，`xhigh` 首字可能要等约两分钟。AGY 等待 HTTP 响应头的上限为 60 秒。LiteLLM 的 `sse_keepalive_ping_interval_seconds: 5` 在上游静默时先发送响应头和 SSE 注释，AGY 在同一请求中等待真正的工具或文本结果。
+
+完成标准：`agy models` 列出 config.yaml 中的全部模型；`agy -p 'Reply with exactly: ok' --model gemini-4-neon-low` 返回 `ok`；Low 和 XHigh 能通过 `run_command`、`read_file`、`write_file` 完成只读和写入工具调用，`search_web` 不因裸模型名返回 400。`python3 agy-gateway/test_slow_stream.py` 用本地模拟上游延迟 65 秒，AGY 应只请求一次 XHigh 并得到最终文本。
+
 ## 更新
 
 `u`（[fish/functions/u.fish](fish/functions/u.fish)）按顺序执行；本机没有的工具对应的步骤跳过，单步失败不中断，结束时返回失败；不拉取本仓库。
@@ -244,7 +258,7 @@ ponytail、mattpocock 四个 Agent 都装；context7（文档查询 MCP）和 an
 
    `~/.agents/skills` 不存在时跳过 1–7 和 `__u_sync_skills`。
 
-4. **uv** 缓存清理、**Mac App Store** 应用。
+4. **uv** 工具升级（含 LiteLLM）与缓存清理、**Mac App Store** 应用。
 5. **Yazi** 插件（最多重试三次），最后 **Mole** 清理。
 
 ego lite 和 Rex 是应用，`u` 不更新，它们的 skill 随应用版本变化。ego lite 用 `ego-browser upgrade` 更新；它可能弹窗确认并重启浏览器，所以不放进 `u`。

@@ -468,6 +468,7 @@ function u --description "Update global tools, applications and plugins"
     # ── Python (uv) ───────────────────────────────────────────────────
 
     __u_section "Python / uv"
+    __u_has uv; and __u_run "uv tools upgraded" uv tool upgrade --all
     __u_has uv; and __u_run "uv cache pruned" uv cache prune
 
     # ── Mac App Store ─────────────────────────────────────────────────

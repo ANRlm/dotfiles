@@ -11,3 +11,4 @@ yazi/plugins/
 
 fish/fish_variables
 fish/completions/
+__pycache__/
