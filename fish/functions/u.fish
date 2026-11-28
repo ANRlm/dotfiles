@@ -352,8 +352,7 @@ end
 function __u_add_skill_families
     set -l opts -g -a claude-code -a codex -a pi -y
     set -l lark_source https://open.feishu.cn/lark-cli/skills/regular
-    # Old names that only hand off to lark-meeting stay out.
-    set -l lark (npx -y skills add $lark_source --list </dev/null | __u_listed_skills | string match -v -r -- '^lark-(minutes|note|vc|vc-agent)$')
+    set -l lark (npx -y skills add $lark_source --list </dev/null | __u_listed_skills)
     if test (count $lark) -eq 0
         echo "  No Lark skills listed in $lark_source" >&2
         return 1
@@ -381,13 +380,27 @@ function __u_npm_update
 end
 
 # Project and local scopes keep their own copy, updated from inside that project.
+# Claude updates only on a new version string; a user-scope plugin built from its marketplace checkout can lag at the same version.
+function __u_claude_plugin_stale --argument-names plugin
+    set -l root ~/.claude/plugins
+    set -l id (string split -m1 @ -- $plugin)
+    set -l market (jq -r --arg m $id[2] '.[$m].installLocation // empty' $root/known_marketplaces.json 2>/dev/null)
+    test -n "$market"; or return 1
+    jq -e --arg n $id[1] 'any(.plugins[]; .name == $n and (.source | type) == "string")' $market/.claude-plugin/marketplace.json >/dev/null 2>&1; or return 1
+    set -l head (git -C $market rev-parse HEAD 2>/dev/null); or return 1
+    set -l sha (jq -r --arg p $plugin '.plugins[$p][]? | select(.scope == "user") | .gitCommitSha // empty' $root/installed_plugins.json 2>/dev/null)
+    test -n "$sha" -a "$sha" != "$head"
+end
+
 function __u_claude_plugin_update --argument-names plugin scope dir
     set -l here $PWD
     test -z "$dir"; or cd $dir; or return
     claude plugin update $plugin --scope $scope
     set -l code $status
     cd $here
-    return $code
+    test $code -eq 0 -a "$scope" = user; and __u_claude_plugin_stale $plugin; or return $code
+    echo "  $plugin lags its marketplace at the same version, reinstalling"
+    claude plugin uninstall $plugin --scope user; and claude plugin install $plugin --scope user
 end
 
 function u --description "Update global tools, applications and plugins"

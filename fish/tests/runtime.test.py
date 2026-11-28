@@ -77,6 +77,30 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotIn('b@m', result.stdout)
         self.assertTrue(result.stdout.rstrip().endswith(str(self.home)), result.stdout)
 
+    def test_same_version_plugin_lagging_marketplace_is_reinstalled(self):
+        root = self.home / '.claude/plugins'
+        market = root / 'marketplaces/m'
+        (market / '.claude-plugin').mkdir(parents=True)
+        git = ['git', '-C', str(market), '-c', 'user.name=t', '-c', 'user.email=t@t']
+        subprocess.run(git + ['init', '-q'], check=True)
+        subprocess.run(git + ['commit', '-q', '--allow-empty', '-m', 'x'], check=True)
+        head = subprocess.run(git + ['rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
+        (root / 'known_marketplaces.json').write_text('{"m":{"installLocation":"%s"}}' % market)
+        (root / 'installed_plugins.json').write_text(
+            '{"plugins":{"local@m":[{"scope":"user","gitCommitSha":"old"}],'
+            '"fresh@m":[{"scope":"user","gitCommitSha":"%s"}],'
+            '"remote@m":[{"scope":"user","gitCommitSha":"old"}]}}' % head)
+        (market / '.claude-plugin/marketplace.json').write_text(
+            '{"plugins":[{"name":"local","source":"./"},{"name":"fresh","source":"./"},{"name":"remote","source":{"source":"github"}}]}')
+        script = ('source "$AUDIT_ROOT/fish/functions/u.fish"; function claude; echo "CLAUDE $argv"; end; '
+                  'for p in local@m fresh@m remote@m; __u_claude_plugin_update $p user ""; end')
+        result = subprocess.run(['fish', '--no-config', '-c', script], env=self.env,
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('CLAUDE plugin uninstall local@m --scope user', result.stdout)
+        self.assertIn('CLAUDE plugin install local@m --scope user', result.stdout)
+        self.assertEqual(result.stdout.count('uninstall'), 1, result.stdout)
+
     def test_listed_skill_names_are_parsed(self):
         listing = ('\x1b[2m│\x1b[0m\n│    lark-im\n│\n│      Files: 30\n│      Description text\n'
                    '│    alibabacloud-agentloop-dataset\n└  Run without --list to install\n')
@@ -126,7 +150,7 @@ __u_add_skill_families
                 calls = calls_file.read_text()
                 lark = [line for line in calls.splitlines() if 'lark-cli' in line and '--list' not in line]
                 self.assertEqual(len(lark), 1, calls)
-                self.assertIn('--skill lark-im -g', lark[0])
+                self.assertIn('--skill lark-im lark-vc-agent -g', lark[0])
                 self.assertNotIn('remove', calls)
                 self.assertEqual('alibabacloud-aiops-skills' in calls, expected, calls)
 
