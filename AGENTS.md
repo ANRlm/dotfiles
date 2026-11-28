@@ -197,7 +197,7 @@ ponytail、mattpocock 四个 Agent 都装；answer-me-with-html 只在 Claude Co
 - 缩写和函数在 [fish/config.fish](fish/config.fish) 和 [fish/functions/](fish/functions/)。`claude` 展开为 `claude --allow-dangerously-skip-permissions`。
 - PATH 在 `fish/config.fish` 开头设定，对所有 Fish Shell 生效：`~/.local/bin` 在最前，其中的 cchost 包装脚本（`claude`、`grok` 等）优先于 Homebrew 的同名命令。
 - Agent 相关环境变量在 `fish/config.fish` 的 Agents 一节。Claude Code、Codex 的 Shell（带 `CLAUDECODE` 或 `CODEX_THREAD_ID`）从钥匙串读取 1Password 服务账号令牌，导出为 `OP_SERVICE_ACCOUNT_TOKEN`；本人的 Shell 不导出，`op` 走 App 集成。这两个 Agent 在 zsh 中执行命令，[zsh/zshenv](zsh/zshenv) 有同样的判断。
-- 全局 Node、npm 和 pnpm 来自 Homebrew；npm 随 Homebrew 的 node 升级，`u` 不单独更新它。交互式 Shell 中 mise 按项目的 `.node-version` / `.nvmrc` 切换 Node，缺版本时在项目目录 `mise install`。pnpm 版本跟随 `package.json` 的 `packageManager`。
+- 全局 Node、npm 和 pnpm 来自 Homebrew；npm 随 Homebrew 的 node 升级，`u` 不单独更新它。交互式 Shell 中 mise 按项目的 `.node-version` / `.nvmrc` 切换 Node，缺版本时在项目目录 `mise install`。[mise/config.toml](mise/config.toml) 设 `activate_shims = false`，shims 不进 PATH：shim 在临时 HOME 下（如改 HOME 的测试）会把 `~/.config/mise/config.toml` 当作未信任的项目配置而报错。pnpm 版本跟随 `package.json` 的 `packageManager`。
 
 ### 终端工具
 
