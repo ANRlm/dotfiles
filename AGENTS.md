@@ -84,11 +84,11 @@ skill 统一放在共享目录 `~/.agents/skills`：
 - Claude Code、Codex、Pi、Grok 的 skill 和插件内容、版本保持一致。skill 范围用上游官方清单，不另行增删。
 - 按上游推荐的方式安装，且必须能由 `u` 更新。上游有插件就装插件；只发布 skill 的用 `npx skills add <来源> -g -a claude-code -a codex -a pi -y`（放进共享目录、给 Claude 建链接、记入 `~/.agents/.skill-lock.json`）。
 - 同一个 skill 只装一份：插件已提供的 skill 不放进共享目录；Pi、Grok 用 Pi 包、Grok 插件装同一份。`__u_sync_skills` 不给 Claude 插件自带的 skill 建链接。Codex 和 Pi 按真实路径去重。
-- `claude`、`grok` 必须分别解析到 `~/.local/bin/claude`、`~/.local/bin/grok`。cchost 管理默认目录 `~/.claude`、`~/.grok`，Claude 全局状态在 `~/.claude.json`。
+- `claude`、`codex`、`grok` 必须分别解析到 `~/.local/bin` 中的 cchost 包装脚本。`claude`、`grok` 只走 cchost；`codex` 走 cchost，`codex official` 用官方 ChatGPT 登录。cchost 管理默认目录 `~/.claude`、`~/.grok`，Claude 全局状态在 `~/.claude.json`。
 - `fish/config.fish` 清除 `CLAUDE_CONFIG_DIR`、`GROK_HOME`。包装脚本也清除对应的目录覆盖变量；Codex 使用独立的 cchost Profile。
 - `jq` 用 macOS 自带的 `/usr/bin/jq`，`u` 用它解析 Claude 插件列表。
 
-完成标准：`command -v claude codex pi grok node jq` 每项有输出（装了云平台工具的机器还有 `aliyun tccli`），`claude`、`grok` 分别为 `~/.local/bin/claude`、`~/.local/bin/grok`；`set -q CLAUDE_CONFIG_DIR`、`set -q GROK_HOME` 均返回 1（未设置）。
+完成标准：`command -v claude codex pi grok node jq` 每项有输出（装了云平台工具的机器还有 `aliyun tccli`），`claude`、`codex`、`grok` 分别为 `~/.local/bin/claude`、`~/.local/bin/codex`、`~/.local/bin/grok`；`set -q CLAUDE_CONFIG_DIR`、`set -q GROK_HOME` 均返回 1（未设置）。
 
 ### A1. 命令行工具与应用
 
@@ -195,7 +195,7 @@ ponytail、mattpocock 四个 Agent 都装；answer-me-with-html 只在 Claude Co
 ### Shell 与 Node
 
 - 缩写和函数在 [fish/config.fish](fish/config.fish) 和 [fish/functions/](fish/functions/)。`claude` 展开为 `claude --allow-dangerously-skip-permissions`。
-- PATH 在 `fish/config.fish` 开头设定，对所有 Fish Shell 生效：`~/.local/bin` 在最前，其中的 cchost 包装脚本（`claude`、`grok` 等）优先于 Homebrew 的同名命令。
+- PATH 在 `fish/config.fish` 开头设定，对所有 Fish Shell 生效：`~/.local/bin` 在最前，其中的 cchost 包装脚本（`claude`、`codex`、`grok` 等）优先于 Homebrew 的同名命令。
 - Agent 相关环境变量在 `fish/config.fish` 的 Agents 一节。Claude Code、Codex 的 Shell（带 `CLAUDECODE` 或 `CODEX_THREAD_ID`）从钥匙串读取 1Password 服务账号令牌，导出为 `OP_SERVICE_ACCOUNT_TOKEN`；本人的 Shell 不导出，`op` 走 App 集成。这两个 Agent 在 zsh 中执行命令，[zsh/zshenv](zsh/zshenv) 有同样的判断。
 - 全局 Node、npm 和 pnpm 来自 Homebrew；npm 随 Homebrew 的 node 升级，`u` 不单独更新它。交互式 Shell 中 mise 按项目的 `.node-version` / `.nvmrc` 切换 Node，缺版本时在项目目录 `mise install`。[mise/config.toml](mise/config.toml) 设 `activate_shims = false`，shims 不进 PATH：shim 在临时 HOME 下（如改 HOME 的测试）会把 `~/.config/mise/config.toml` 当作未信任的项目配置而报错。pnpm 版本跟随 `package.json` 的 `packageManager`。
 
