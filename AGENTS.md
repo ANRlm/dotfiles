@@ -219,7 +219,6 @@ ponytail、mattpocock 四个 Agent 都装；answer-me-with-html 只在 Claude Co
 | `@juicesharp/rpiv-ask-user-question` | `ask_user_question`：结构化选项弹窗，最多四题，每题可自定义答案 |
 | `pi-tidy` | 工具调用折叠：一轮回复的工具调用收成一行，点击展开；编辑 diff、失败和运行中的任务保持可见。图标需 Nerd Font；选项在 `~/.pi/agent/settings.json` 的 `tidy` 对象，改后 `/reload` |
 
-- `pi-tidy` 的选项用 [pi-tidy-config/](pi-tidy-config/) 可视化调节：`python3 ~/dotfiles/pi-tidy-config/server.py` 在浏览器打开选项表和实时预览。选项表从已安装 pi-tidy 的 README 解析；预览是 pty 中的真实 pi 用临时配置渲染示例会话，不读写本机会话和凭证；保存只替换 `~/.pi/agent/settings.json` 的 `tidy` 键，原文件备份为 `settings.json.bak`，保存后在 Pi 中 `/reload`。页面从 jsDelivr 加载 xterm.js。改了它就运行 `python3 pi-tidy-config/test.py`。
 - `rpiv-ask-user-question` 带入 `@juicesharp/rpiv-config`，不是独立条目。
 - 不用 `@narumitw/pi-plan-mode`：它默认拦截其他扩展的工具，进入 `/plan` 后 `ask_user_question` 失效，除非在 `/plan tools` 中启用。
 - `pi-starship` 的配置在 `~/.pi/agent/pi-starship.toml`，不在本仓库。没有配置文件时保留 Pi 原生 footer，在 `/starship` 中选定预设或保存后才接管。`/starship` 预览预设、管理 profile、开配置会话；`/starship settings` 编辑 TOML；`/starship status` 看生效来源和诊断；`/starship help` 看字段说明；改写字段用包内 skill `/skill:configure-pi-starship`。它和 `@narumitw/pi-statusline`、`pi-powerline-footer` 占同一个 footer，同时装只有最后加载的生效。
