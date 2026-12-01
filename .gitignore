@@ -1,7 +1,6 @@
 # ── Local Files ───────────────────────────────────────────────────────
 
 .DS_Store
-.claude/worktrees/
 
 # ── Plugins (installed by their managers) ─────────────────────────────
 
@@ -11,4 +10,3 @@ yazi/plugins/
 
 fish/fish_variables
 fish/completions/
-__pycache__/
