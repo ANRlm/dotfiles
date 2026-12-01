@@ -11,7 +11,6 @@ Apple Silicon macOS 个人配置
 | [git/](git/)、[lazygit/](lazygit/) | Git 与 lazygit |
 | [starship/](starship/) | 提示符 |
 | [mise/](mise/) | 按项目切换 Node 版本 |
-| [agy-gateway/](agy-gateway/) | `agy` 经本机 LiteLLM 使用 cchost 的 Gemini 模型 |
 | [Brewfile](Brewfile) | 软件清单 |
 
 ## 安装

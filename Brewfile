@@ -60,7 +60,6 @@ cask "upscayl"
 cask "zed"
 cask "token-monitor"
 cask "font-monaspace"
-cask "antigravity-cli"
 mas "QQ", id: 451108668
 mas "WPS Office", id: 1443749478
 mas "微信", id: 836500024
@@ -68,4 +67,3 @@ mas "百度网盘", id: 547166701
 mas "网易云音乐", id: 944848654
 mas "腾讯会议", id: 1484048379
 mas "飞书", id: 1551632588
-uv "litellm[proxy]"
