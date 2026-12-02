@@ -10,3 +10,7 @@ yazi/plugins/
 
 fish/fish_variables
 fish/completions/
+
+# ── Build Artifacts ───────────────────────────────────────────────────
+
+fm-todos/fm-todos
