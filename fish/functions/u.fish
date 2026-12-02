@@ -67,7 +67,13 @@ end
 # One "id<TAB>scope<TAB>projectPath" line per updatable Claude plugin.
 function __u_claude_plugins
     set -l json (claude plugin list --json); or return
-    printf '%s\n' $json | jq -sr 'if length != 1 or (.[0] | type) != "array" then error("Expected one plugin array") else .[0] end | [.[] | select((.id | endswith("@skills-dir") | not) and .scope != "managed") | [.id, (.scope // "user"), (.projectPath // "")] | @tsv] | unique[]'
+    printf '%s\n' $json | jq -sr 'if length != 1 or (.[0] | type) != "array" then error("Expected one plugin array") else .[0] end | [.[] | select((.id | endswith("@skills-dir") or endswith("@builtin") | not) and .scope != "managed") | [.id, (.scope // "user"), (.projectPath // "")] | @tsv] | unique[]'
+end
+
+# One "name<TAB>path" line per installed Antigravity plugin.
+function __u_agy_plugins
+    set -l json (agy plugin list --json); or return
+    printf '%s\n' $json | jq -sr 'if length != 1 or (.[0] | type) != "array" then error("Expected one plugin array") else .[0] end | [.[] | select(.name and .path) | [.name, .path] | @tsv] | unique[]'
 end
 
 function __u_brewfile_merge --argument-names brewfile
@@ -316,6 +322,45 @@ function __u_sync_skills
     return $failed
 end
 
+# Antigravity discovers ~/.agents/skills one level deep; link deeper scoped skills
+# (such as @tencent-adm/tencentcloud-api-skill) into ~/.gemini/config/skills.
+function __u_sync_agy_skills
+    set -l shared "$HOME/.agents/skills"
+    test -d "$shared"; or return 1
+    set -l target "$HOME/.gemini/config/skills"
+    set -l manifests
+    for entry in "$shared"/*
+        test -d "$entry"; or continue
+        test -f "$entry/SKILL.md"; and continue
+        set -l found (find -L "$entry" -type f -name SKILL.md -print); or return
+        set -a manifests $found
+    end
+    test (count $manifests) -eq 0; and return 0
+    mkdir -p "$target"; or return
+    set -l failed 0
+    for manifest in $manifests
+        set -l source (path dirname "$manifest")
+        set -l name (path basename "$source")
+        set -l link "$target/$name"
+        if test -f "$shared/$name/SKILL.md"
+            echo "  Skill link conflict: $link (conflicts with $shared/$name)" >&2
+            set failed 1
+            continue
+        end
+        if test -e "$link"; or test -L "$link"
+            set -l resolved (path resolve "$link")
+            set -l expected (path resolve "$source")
+            if not test -L "$link"; or test "$resolved" != "$expected"
+                echo "  Skill link conflict: $link (expected $source)" >&2
+                set failed 1
+            end
+        else
+            ln -s "$source" "$link"; or set failed 1
+        end
+    end
+    return $failed
+end
+
 # Names that `skills update` reported as deleted upstream.
 function __u_deleted_skills
     awk 'BEGIN { esc = sprintf("%c", 27) }
@@ -403,6 +448,17 @@ function __u_claude_plugin_update --argument-names plugin scope dir
     claude plugin uninstall $plugin --scope user; and claude plugin install $plugin --scope user
 end
 
+# Reinstall a git-backed Antigravity plugin when its origin HEAD advances.
+# Reinstalling re-runs manifest conversion (e.g. Claude plugins) and keeps enabled state.
+function __u_agy_plugin_update --argument-names dir url
+    set -l local_head (git -C "$dir" rev-parse HEAD 2>/dev/null); or return
+    set -l remote_out (git ls-remote "$url" HEAD); or return
+    set -l remote_head (printf '%s\n' $remote_out | awk '$2 == "HEAD" { print $1; exit }')
+    test -n "$remote_head"; or return 1
+    test "$local_head" = "$remote_head"; and return 0
+    agy plugin install "$url"
+end
+
 function u --description "Update global tools, applications and plugins"
     if set -q argv[1]
         echo "Usage: u" >&2
@@ -433,8 +489,9 @@ function u --description "Update global tools, applications and plugins"
 
     # ── Agent skills & plugins ────────────────────────────────────────
 
-    # Shared skills live in ~/.agents/skills: Codex, Pi and Grok read it directly,
-    # Claude Code reads per-skill symlinks in ~/.claude/skills.
+    # Shared skills live in ~/.agents/skills: Codex, Pi, Grok and Antigravity CLI read it directly
+    # (Antigravity CLI scans one level deep, so deeper scoped skills are symlinked into ~/.gemini/config/skills),
+    # and Claude Code reads per-skill symlinks in ~/.claude/skills.
     __u_section "Agent skills & plugins"
     if test -d $shared
         if __u_has npx
@@ -477,6 +534,26 @@ function u --description "Update global tools, applications and plugins"
     __u_has codex; and __u_run "Codex marketplaces upgraded" codex plugin marketplace upgrade
     __u_has pi; and __u_run "Pi packages updated" pi update --extensions
     __u_has grok; and __u_run "Grok plugins updated" grok plugin update
+    if __u_has agy
+        test -d $shared; and __u_run "Antigravity nested skill links synced" __u_sync_agy_skills
+        set -l plugins (__u_agy_plugins)
+        if test $status -eq 0
+            for entry in $plugins
+                set -l plugin (string split \t -- $entry)
+                set -l url ""
+                if test -e "$plugin[2]/.git"
+                    set url (git -C "$plugin[2]" remote get-url origin 2>/dev/null)
+                end
+                if test -n "$url"
+                    __u_run "Antigravity plugin $plugin[1] updated" __u_agy_plugin_update $plugin[2] $url
+                else
+                    echo "  Antigravity plugin $plugin[1] skipped: no git origin"
+                end
+            end
+        else
+            __u_run "Antigravity plugin list read" false
+        end
+    end
 
     # ── Python (uv) ───────────────────────────────────────────────────
 

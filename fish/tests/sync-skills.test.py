@@ -115,6 +115,85 @@ class SkillLinkTests(unittest.TestCase):
         self.assertIn("Skill link conflict:", self.sync(success=False).stderr)
 
 
+class AgySkillLinkTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="agy skill sync 'quoted' ")
+        self.addCleanup(self.temp.cleanup)
+        self.home = Path(self.temp.name).resolve()
+        self.shared = self.home / ".agents/skills"
+        self.shared.mkdir(parents=True)
+        self.agy = self.home / ".gemini/config/skills"
+        self.env = {**os.environ, "HOME": str(self.home), "UPDATE": str(UPDATE)}
+
+    def skill(self, name):
+        directory = self.shared / name
+        directory.mkdir(parents=True)
+        (directory / "SKILL.md").write_text("---\nname: example\ndescription: Test fixture\n---\n")
+        return directory
+
+    def sync(self, success=True):
+        result = subprocess.run(
+            ["fish", "--no-config", "-c", 'source "$UPDATE"; __u_sync_agy_skills'],
+            env=self.env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
+        return result
+
+    def test_only_nested_skills_are_linked_and_idempotent(self):
+        top = self.skill("ordinary")
+        # A nested example inside a top-level skill must not be linked either.
+        example = top / "examples/nested"
+        example.mkdir(parents=True)
+        (example / "SKILL.md").write_text("Example fixture")
+        self.sync()
+        self.assertFalse(self.agy.exists())
+
+        scoped = self.skill("@tencent-adm/tencentcloud-api-skill")
+        self.sync()
+        self.sync()
+        link = self.agy / scoped.name
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), scoped)
+        self.assertFalse((self.agy / top.name).exists())
+        self.assertFalse((self.agy / "nested").exists())
+
+    def test_existing_equivalent_link_is_preserved(self):
+        source = self.skill("@scope/existing")
+        self.agy.mkdir(parents=True)
+        link = self.agy / source.name
+        link.symlink_to(os.path.relpath(source, self.agy))
+        before = os.readlink(link)
+        self.sync()
+        self.assertEqual(os.readlink(link), before)
+
+    def test_conflicts_are_preserved_and_reported(self):
+        self.skill("@scope/conflict")
+        conflict = self.agy / "conflict"
+        conflict.mkdir(parents=True)
+        sentinel = conflict / "user-data"
+        sentinel.write_text("keep")
+        self.assertIn("Skill link conflict:", self.sync(success=False).stderr)
+        self.assertEqual(sentinel.read_text(), "keep")
+
+    def test_broken_link_is_preserved_and_reported(self):
+        self.skill("@scope/broken")
+        self.agy.mkdir(parents=True)
+        link = self.agy / "broken"
+        link.symlink_to("/nonexistent/test-skill")
+        self.assertIn("Skill link conflict:", self.sync(success=False).stderr)
+        self.assertEqual(os.readlink(link), "/nonexistent/test-skill")
+
+    def test_duplicate_nested_and_top_level_collisions_are_reported(self):
+        self.skill("@one/duplicate")
+        self.skill("@two/duplicate")
+        self.assertIn("Skill link conflict:", self.sync(success=False).stderr)
+
+        self.skill("shadowed")
+        self.skill("@scope/shadowed")
+        self.assertIn("Skill link conflict:", self.sync(success=False).stderr)
+        self.assertFalse((self.agy / "shadowed").exists())
+
+
 DELETED_UPDATE = (
     "Warning: The following skills from mattpocock/skills appear to have been deleted upstream:\n"
     "  \x1b[2m\u2022\x1b[0m ghost-skill\n"

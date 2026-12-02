@@ -31,7 +31,7 @@ fish_add_path --move --prepend --path "$HOME/.local/bin" /opt/homebrew/bin /usr/
 set -e CLAUDE_CONFIG_DIR
 set -e GROK_HOME
 
-if set -q CLAUDECODE; or set -q CODEX_THREAD_ID
+if set -q CLAUDECODE; or set -q CODEX_THREAD_ID; or set -q ANTIGRAVITY_AGENT
     set -gx OP_SERVICE_ACCOUNT_TOKEN (security find-generic-password -a "$USER" -s op-service-account -w 2>/dev/null)
 end
 

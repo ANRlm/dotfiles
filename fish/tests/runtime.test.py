@@ -1,4 +1,5 @@
 """Offline regressions: temporary HOME, mocked integrations, no real updates."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -9,7 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 UPDATE_SCRIPT = r'''
 source "$AUDIT_ROOT/fish/functions/u.fish"
-for name in brew npm pnpm mise npx thcli bl aliyun tccli rex codex pi grok uv mas ya mo bash __u_brewfile_merge __u_sync_skills __u_add_skill_families __u_sanitize_skills
+for name in brew npm pnpm mise npx thcli bl aliyun tccli rex codex pi grok uv mas ya mo bash __u_brewfile_merge __u_sync_skills __u_sync_agy_skills __u_add_skill_families __u_sanitize_skills
     eval "function $name; return 0; end"
 end
 # Pretend the CLIs in $MISSING are not installed, even if the machine has them.
@@ -25,6 +26,14 @@ function claude
     test "$argv[2]" != update; or echo "UPDATED claude $argv[3] $argv[5] in $PWD"
     return 0
 end
+function agy
+    if test "$argv[2]" = list
+        printf '%s\n' "$AGY_LIST"
+        return $AGY_EXIT
+    end
+    test "$argv[2]" != install; or echo "INSTALLED agy $argv[3]"
+    return 0
+end
 u
 '''
 
@@ -37,7 +46,8 @@ class RuntimeTests(unittest.TestCase):
         (self.home / '.agents/skills').mkdir(parents=True)
         self.env = dict(os.environ, HOME=temp.name, XDG_CONFIG_HOME=temp.name + '/config',
                         TERM='xterm-256color', AUDIT_ROOT=str(ROOT),
-                        CLAUDE_LIST='[]', CLAUDE_EXIT='0')
+                        CLAUDE_LIST='[]', CLAUDE_EXIT='0',
+                        AGY_LIST='[]', AGY_EXIT='0')
 
     def update(self, **overrides):
         return subprocess.run(['fish', '--no-config', '-c', UPDATE_SCRIPT],
@@ -57,10 +67,11 @@ class RuntimeTests(unittest.TestCase):
         empty = self.update()
         self.assertEqual(empty.returncode, 0, empty.stderr)
         self.assertIn('Skill manifests sanitized', empty.stdout)
-        result = self.update(CLAUDE_LIST='[{"id":"a@market"},{"id":"a@market"},{"id":"local@skills-dir"}]')
+        result = self.update(CLAUDE_LIST='[{"id":"a@market"},{"id":"a@market"},{"id":"local@skills-dir"},{"id":"cc-plugin-verbs@builtin","scope":"user"}]')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.count('UPDATED claude a@market'), 1)
         self.assertNotIn('UPDATED claude local', result.stdout)
+        self.assertNotIn('UPDATED claude cc-plugin-verbs', result.stdout)
 
     def test_project_scope_plugins_update_inside_their_project(self):
         project = self.home / 'project'
@@ -198,13 +209,86 @@ __u_npm_update
 
     def test_machine_without_agent_tools_succeeds(self):
         (self.home / '.agents/skills').rmdir()
-        result = self.update(MISSING='claude codex pi grok aliyun uv mas ya mo')
+        result = self.update(MISSING='claude codex pi grok agy aliyun uv mas ya mo')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('shared skills skipped', result.stdout)
         self.assertNotIn('Skill manifests sanitized', result.stdout)
-        for name in ('claude', 'codex', 'pi', 'grok', 'mo'):
+        for name in ('claude', 'codex', 'pi', 'grok', 'agy', 'mo'):
             self.assertIn(f'{name} not installed, skipped', result.stdout)
         self.assertNotIn('UPDATED claude', result.stdout)
+
+    def test_agy_plugin_query_and_parse_failures_reach_final_status(self):
+        for overrides in ({'AGY_EXIT': '42'}, {'AGY_LIST': '{broken'},
+                          {'AGY_LIST': ''}, {'AGY_LIST': '{}'},
+                          {'AGY_LIST': 'null'}):
+            with self.subTest(overrides=overrides):
+                result = self.update(**overrides)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn('1 failure(s)', result.stdout)
+                self.assertNotIn('All updated', result.stdout)
+
+    def test_agy_git_plugins_reinstall_only_when_origin_advances(self):
+        origin = self.home / 'origin-repo'
+        origin.mkdir()
+        git_origin = ['git', '-C', str(origin), '-c', 'user.name=t', '-c', 'user.email=t@t']
+        subprocess.run(git_origin + ['init', '-q'], check=True)
+        subprocess.run(git_origin + ['commit', '-q', '--allow-empty', '-m', 'v1'], check=True)
+
+        stale = self.home / 'plugins/stale'
+        subprocess.run(['git', 'clone', '-q', str(origin), str(stale)], check=True)
+
+        subprocess.run(git_origin + ['commit', '-q', '--allow-empty', '-m', 'v2'], check=True)
+        fresh = self.home / 'plugins/fresh'
+        subprocess.run(['git', 'clone', '-q', str(origin), str(fresh)], check=True)
+
+        marketplace = self.home / 'plugins/marketplace'
+        marketplace.mkdir(parents=True)
+
+        listing = json.dumps([
+            {'name': 'stale', 'path': str(stale)},
+            {'name': 'fresh', 'path': str(fresh)},
+            {'name': 'marketplace', 'path': str(marketplace)},
+        ])
+        result = self.update(AGY_LIST=listing)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.count(f'INSTALLED agy {origin}'), 1, result.stdout)
+        self.assertIn('Antigravity plugin marketplace skipped: no git origin', result.stdout)
+
+        broken = self.home / 'plugins/broken'
+        subprocess.run(['git', 'clone', '-q', str(origin), str(broken)], check=True)
+        subprocess.run(['git', '-C', str(broken), 'remote', 'set-url', 'origin', str(self.home / 'missing-repo')],
+                       check=True)
+        failed = self.update(AGY_LIST=json.dumps([{'name': 'broken', 'path': str(broken)}]))
+        self.assertNotEqual(failed.returncode, 0, failed.stdout)
+        self.assertIn('1 failure(s)', failed.stdout)
+
+    def test_antigravity_agent_exports_op_service_account_token(self):
+        fake_bin = self.home / 'bin'
+        fake_bin.mkdir()
+        security = fake_bin / 'security'
+        security.write_text('#!/bin/sh\necho fake-op-token\n')
+        security.chmod(0o755)
+        base_env = {**self.env, 'PATH': f'{fake_bin}:{os.environ["PATH"]}'}
+        for key in ('CLAUDECODE', 'CODEX_THREAD_ID', 'ANTIGRAVITY_AGENT', 'OP_SERVICE_ACCOUNT_TOKEN'):
+            base_env.pop(key, None)
+
+        fish_set = subprocess.run(
+            ['fish', '--no-config', '-c', 'source "$AUDIT_ROOT/fish/config.fish"; printf %s "$OP_SERVICE_ACCOUNT_TOKEN"'],
+            env={**base_env, 'ANTIGRAVITY_AGENT': '1'}, capture_output=True, text=True, timeout=20)
+        self.assertEqual(fish_set.returncode, 0, fish_set.stderr)
+        self.assertEqual(fish_set.stdout, 'fake-op-token')
+
+        zsh_set = subprocess.run(
+            ['zsh', '-f', '-c', 'source "$AUDIT_ROOT/zsh/zshenv"; printf %s "$OP_SERVICE_ACCOUNT_TOKEN"'],
+            env={**base_env, 'ANTIGRAVITY_AGENT': '1'}, capture_output=True, text=True, timeout=20)
+        self.assertEqual(zsh_set.returncode, 0, zsh_set.stderr)
+        self.assertEqual(zsh_set.stdout, 'fake-op-token')
+
+        zsh_unset = subprocess.run(
+            ['zsh', '-f', '-c', 'source "$AUDIT_ROOT/zsh/zshenv"; printf %s "$OP_SERVICE_ACCOUNT_TOKEN"'],
+            env=base_env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(zsh_unset.returncode, 0, zsh_unset.stderr)
+        self.assertEqual(zsh_unset.stdout, '')
 
     def test_mise_node_remains_first_after_config_initialization(self):
         node = self.home / 'mise/bin/node'
