@@ -114,6 +114,16 @@ class SkillLinkTests(unittest.TestCase):
         self.skill("@two/duplicate")
         self.assertIn("Skill link conflict:", self.sync(success=False).stderr)
 
+    def test_unmanaged_no_mistakes_is_skipped(self):
+        self.skill("no-mistakes")
+        claude_copy = self.claude / "skills/no-mistakes"
+        claude_copy.mkdir(parents=True)
+        sentinel = claude_copy / "SKILL.md"
+        sentinel.write_text("FirstMate copy")
+        self.sync()
+        self.assertFalse(claude_copy.is_symlink())
+        self.assertEqual(sentinel.read_text(), "FirstMate copy")
+
 
 class AgySkillLinkTests(unittest.TestCase):
     def setUp(self):
@@ -374,6 +384,52 @@ class SkillSanitizeTests(unittest.TestCase):
         updated = manifest.read_bytes().decode("utf-8")
         self.assertIn("\r\nlicense: MIT\r\n---\r\n\r\nBody\r\n", updated)
         self.assertEqual(self.parse_json_description(manifest), "Runs jobs: fast")
+
+    def test_unmanaged_no_mistakes_is_untouched(self):
+        content = "---\nname: no-mistakes\ndescription: bad: unquoted colon\n---\n"
+        shared = self.write_skill(self.shared / "no-mistakes", content)
+        claude = self.write_skill(self.home / ".claude/skills/no-mistakes", content)
+
+        result = self.sanitize()
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(shared.read_text(encoding="utf-8"), content)
+        self.assertEqual(claude.read_text(encoding="utf-8"), content)
+
+
+class BailianSkillUpdateTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="bailian skills 'quoted' ")
+        self.addCleanup(self.temp.cleanup)
+        self.home = Path(self.temp.name).resolve()
+        self.env = {**os.environ, "HOME": str(self.home), "UPDATE": str(UPDATE)}
+
+    def test_prunes_only_bailian_links_from_gemini_dirs(self):
+        bailian = self.home / ".bailian/skills/bailian-cli"
+        bailian.mkdir(parents=True)
+        (bailian / "SKILL.md").write_text("---\nname: bailian-cli\ndescription: Test\n---\n")
+
+        gemini_skills = self.home / ".gemini/skills"
+        agy_cli_skills = self.home / ".gemini/antigravity-cli/skills"
+        codex_skills = self.home / ".codex/skills"
+        for d in (gemini_skills, agy_cli_skills, codex_skills):
+            d.mkdir(parents=True)
+            (d / "bailian-cli").symlink_to(bailian)
+        (gemini_skills / "bailian-gone").symlink_to(self.home / ".bailian/skills/bailian-gone")
+
+        keep = agy_cli_skills / "custom-skill"
+        keep.mkdir()
+        (keep / "SKILL.md").write_text("keep")
+
+        result = subprocess.run(
+            ["fish", "--no-config", "-c", 'source "$UPDATE"; function bl; echo "BL $argv"; end; __u_update_bailian_skills'],
+            env=self.env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), "BL skill init --quiet")
+        self.assertFalse(gemini_skills.exists())
+        self.assertFalse((agy_cli_skills / "bailian-cli").exists())
+        self.assertTrue((keep / "SKILL.md").exists())
+        self.assertTrue((codex_skills / "bailian-cli").is_symlink())
 
 
 if __name__ == "__main__":

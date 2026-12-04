@@ -48,12 +48,13 @@ ln -s ~/dotfiles/lazygit/config.yml "$HOME/Library/Application Support/lazygit/c
 
 ```fish
 ya pkg install
+pi install npm:modern-web-guidance
 pi install npm:pi-web-access
 pi install npm:pi-subagents
-pi install npm:@narumitw/pi-starship
 pi install npm:pi-btw
 pi install npm:@juicesharp/rpiv-ask-user-question
 pi install npm:pi-tidy
+pi install npm:pi-open-tui
 ```
 
 完成标准：以上命令都返回 0。
@@ -115,7 +116,7 @@ npx skills add QingYunA/answer-me-with-html -g -a codex -a pi -y
 source ~/dotfiles/fish/functions/u.fish
 __u_add_skill_families
 thcli +connect --target ~/.agents/skills
-bl skill init
+__u_update_bailian_skills
 npx clawhub --workdir ~/.agents --dir skills install @tencent-adm/tencentcloud-api-skill
 rex skill setup
 ln -s "$HOME/Library/Mobile Documents/com~apple~CloudDocs/Agent Skills/cchost" ~/.agents/skills/cchost
@@ -130,17 +131,17 @@ __u_sync_agy_skills
 | answer-me-with-html | 把回答渲染成 HTML 页面，需要 Node 20+；设置用 `/answer-me-with-html config` |
 | `__u_add_skill_families` | 飞书官方清单的全部 skill；装了 `aliyun` 时再装 `aliyun/alibabacloud-aiops-skills` 的 `alibabacloud-cli-guidance` 和全部 `alibabacloud-agentloop-*` |
 | `thcli-*` | TokenHub skill，thcli 自带 |
-| `bailian-*` | 百炼仓库的全部 `bailian-*`。实体在 `~/.bailian/skills`，bl 在共享目录、`~/.claude/skills`、`~/.codex/skills`、`~/.grok/skills`、`~/.pi/agent/skills` 各建一个链接 |
+| `bailian-*` | 百炼仓库的全部 `bailian-*`。实体在 `~/.bailian/skills`，bl 会在多个目录建链接；`__u_update_bailian_skills` 在 `bl skill init` 后清理 `~/.gemini/skills`、`~/.gemini/antigravity-cli/skills` 里的重复链接，Antigravity 直接读共享目录 |
 | `tcapi` | 腾讯云 API，依赖 tccli。官方只在 ClawHub 发布，GitHub 同名仓库是非官方翻译版 |
 | ego-browser | ego lite 首次引导时创建：`~/.agents/skills/ego-browser` 链接到应用自带的 skill |
 | cchost | 本人维护，源码在 iCloud Drive 的 `Agent Skills/cchost`，不在本仓库，也不由 `u` 更新；共享目录中是指向它的链接，链接前须等 iCloud 同步完该目录 |
 | rex | 存根，内容每次从 `rex` 命令读取。`rex skill setup` 还给 Claude Code、Codex 装会话启动钩子，Codex 的钩子由本人在 `/hooks` 中信任 |
 
-`__u_sync_skills` 递归查找共享目录的 `SKILL.md`（含 `@tencent-adm/...` 作用域目录），在 `~/.claude/skills` 建同名链接，已有正确链接不动；继承的 `CLAUDE_CONFIG_DIR` 不改变同步目标。user 作用域 Claude 插件自带的 skill 不建链接，已有的删除。遇到同名目录、指向别处的链接或坏链接时报告冲突并返回失败，不覆盖文件；冲突交本人确认。
+`__u_sync_skills` 递归查找共享目录的 `SKILL.md`（含 `@tencent-adm/...` 作用域目录），在 `~/.claude/skills` 建同名链接，已有正确链接不动；继承的 `CLAUDE_CONFIG_DIR` 不改变同步目标。user 作用域 Claude 插件自带的 skill 不建链接，已有的删除；`no-mistakes` 由 First Mate 自行管理，跳过不处理。遇到同名目录、指向别处的链接或坏链接时报告冲突并返回失败，不覆盖文件；冲突交本人确认。
 
 `__u_sync_agy_skills` 跳过共享目录中已直接含 `SKILL.md` 的顶层目录，在其他子目录（如 `@tencent-adm`）中递归查找 `SKILL.md`，将嵌套 skill 链到 `~/.gemini/config/skills`；没有嵌套 skill 时不创建目标目录。遇到与顶层 skill 同名、同名目录、指向别处的链接或坏链接时报告冲突并返回失败，不覆盖文件；冲突交本人确认。
 
-`__u_sanitize_skills` 扫描 `~/.agents/skills`、`~/.pi/agent/skills`、`~/.claude/skills` 中 `$HOME` 内的 `SKILL.md`（区分大小写，按真实路径去重，跳过 `$HOME` 外文件），用系统 `ruby` 将导致 YAML 解析失败或非字符串的 `description` 改为 JSON 引号串，并将超过 1024 UTF-16 码元的 `description` 截断加 `…`，消除 Pi 启动时的 skill 警告。
+`__u_sanitize_skills` 扫描 `~/.agents/skills`、`~/.pi/agent/skills`、`~/.claude/skills` 中 `$HOME` 内的 `SKILL.md`（区分大小写，按真实路径去重，跳过 `$HOME` 外文件及 `no-mistakes`），用系统 `ruby` 将导致 YAML 解析失败或非字符串的 `description` 改为 JSON 引号串，并将超过 1024 UTF-16 码元的 `description` 截断加 `…`，消除 Pi 启动时的 skill 警告。
 
 百炼 skill 里有名为 `skill.md` 的文档页；macOS 路径不区分大小写，Grok 把其中两页当成 skill（Codex、Pi、Antigravity CLI 只认 `SKILL.md`）。在 `~/.grok/config.toml` 末尾加：
 
@@ -211,12 +212,19 @@ ponytail、mattpocock 五个 Agent 都装；answer-me-with-html 只在 Claude Co
 - **Starship** 配置是官方 `nerd-font-symbols` 预设，用 `starship preset nerd-font-symbols` 重新生成；终端要用 Nerd Font（Brewfile 有 JetBrains Mono、Meslo 的 Nerd Font）。
 - **Git** 全局忽略 `.env`、`.env.*`、`*.key`、`*.pem` 等凭证文件，放行 `.env.example`、`.env.template`。
 - **lazygit** 不读 `core.pager`，Delta 在 [lazygit/config.yml](lazygit/config.yml) 中单独配置。Diff 视图关闭自动换行：lazygit 的续行从第 0 列开始，会盖住 Delta 的行号栏。
-- **fm-todos**（[fm-todos/](fm-todos/)）是 FirstMate（`~/firstmate`）的只读终端侧边栏看板（Go + Bubble Tea），按需在装了 FirstMate 的机器上构建。编译产物 `fm-todos/fm-todos` 由 `.gitignore` 排除，通过符号链接 `~/.local/bin/fm-todos` 暴露：
+- **fm-todos**（[fm-todos/](fm-todos/)）是 FirstMate（`~/firstmate`）的只读终端看板（Go + Bubble Tea），宽屏展示 2D 拓扑架构图与右侧详情面板（First Mate 的直属任务不算 Second Mate：有 Second Mate 时，直属任务按组织架构图的「助理位」排在 First Mate 往下主干的左右两侧，位于 Second Mate 那一行上方；未注册 Second Mate 时，直属任务按网格展开在 First Mate 下方），窄屏自动切为竖屏分组清单（按 `m` 手动切换），按需在装了 FirstMate 的机器上构建。编译产物 `fm-todos/fm-todos` 由 `.gitignore` 排除，通过符号链接 `~/.local/bin/fm-todos` 暴露：
 
   ```sh
   cd ~/dotfiles/fm-todos && mise exec go -- go build -ldflags="-s -w" -o fm-todos .
   ln -sfn ~/dotfiles/fm-todos/fm-todos ~/.local/bin/fm-todos
   ```
+
+  - 按键：`?` 列出全部快捷键，底栏只显示当前节点可用的操作。yazi 里有相同操作的，yazi 的键也能用（`Tab` 开关详情、`J`/`K` 滚动详情、`f` 过滤、`[` `]` 切换清单分组标签），不新增 yazi 有而 fm-todos 原本没有的操作。`Enter` 详情，详情打开时 `j`/`k` 照常移动选中、详情跟随；`f` 或 `/` 实时过滤（ID、标题、仓库、状态、agent，空格分隔多个词，`Esc` 清除）；`o` 打开 PR 或报告；`y` 复制 PR 链接、报告路径或 ID（`pbcopy`）；`t` 跳到任务所在终端，按 meta 中的 `backend` 调用 `rex`（先 `session.select` 切换 Rex App 再 `focus`）、`herdr tab focus` 或 `tmux switch-client` / `select-window`。
+  - 架构图：所有未结束的任务都直接显示，包括待合并、待收尾。每个 Second Mate 各占一列。标题栏显示「待你处理 / 进行中 / 排期」计数和「N前更新」。连线和卡片边框与背景的对比度至少 3:1。每组任务末尾有「排期 N 项」块；同一列里的被阻塞任务用紫色虚线括到它依赖的任务，跨列依赖只在卡片上以「⛓ 等」列出。
+  - 数据刷新：用 fsnotify 监听各本地 home 的 `data/`、`state/`，文件变化后约 0.3 秒刷新；另有 15 秒心跳兜底（覆盖远端 home 和心跳超时判断）。读取失败、FirstMate 未运行或心跳滞后、数据超过 5 分钟未刷新时，标题下的分隔线变成黄色告警条。
+  - 完成状态以 backlog 为准：backlog 中已落地（如 `[x] … (merged …)`）的任务及其 PR，不会作为「待合并」出现在 Captain 待办里。FirstMate 的 PR 台账按缓存的 PR 观测判断，合并后可能仍短时报告 `merge approval needed`；由外部脚本合并时 FirstMate 不会立刻重查，这段延迟更长。
+  - 参数：`--version` 打印构建时 Go 写入的 git 提交号（带 `-dirty` 表示有未提交改动），用来确认各机器上的版本；`--theme auto|dark|light` 覆盖终端背景色检测。
+  - 代码按职责分文件：`model.go`（类型）、`source.go`（读 FirstMate 文件）、`classify.go`（任务状态与徽章常量，比较徽章用 `Badge*` 常量）、`topology.go`（组装拓扑）、`layout.go` / `canvas.go`（架构图）、`list_view.go`、`inspector.go`、`ui.go`、`filter.go`、`actions.go`、`watch.go`。
 
 ### Pi
 
@@ -224,16 +232,16 @@ ponytail、mattpocock 五个 Agent 都装；answer-me-with-html 只在 Claude Co
 
 | 包 | 作用 |
 | --- | --- |
-| `@narumitw/pi-starship` | 状态栏，见下文 |
 | `pi-btw` | `/btw <问题>`（别名 `/side`）开带工具的并行子会话，不打断主线程。`/btw:tangent` 不继承上下文，`/btw:ask` 只读；`/btw:inject` 或 `/btw:summarize` 注回主对话，否则不进主上下文 |
 | `pi-web-access` | 联网：`web_search`、`fetch_content`、`get_search_content`、`source_check`。provider 和代理读 `~/.pi/agent/web-search.json`，缺省用环境变量或默认 provider；缓存在 `~/.pi/agent/web-search-cache/` |
 | `pi-subagents` | `subagent` 委派子会话，配 `bg_wait`、`contact_supervisor`、`subagent_supervisor`；附 `council-mode`、`pi-subagents` 两个 skill，用法见包内 `docs/` 和 `/subagents-guide` |
 | `@juicesharp/rpiv-ask-user-question` | `ask_user_question`：结构化选项弹窗，最多四题，每题可自定义答案 |
 | `pi-tidy` | 工具调用折叠：一轮回复的工具调用收成一行，点击展开；编辑 diff、失败和运行中的任务保持可见。图标需 Nerd Font；选项在 `~/.pi/agent/settings.json` 的 `tidy` 对象，改后 `/reload` |
+| `pi-open-tui` | 终端界面增强：头部信息、响应式 footer（Git/运行时/上下文/费用）、带框编辑器、隐藏思考预览、每轮耗时与速率统计、可选紧凑工具视图。用 `/open-tui` 配置，保存在 `~/.pi/agent/open-tui.json`；默认 `Tool view` 为 `Native`，与 `pi-tidy` 共存时保持默认避免工具视图冲突 |
+| `modern-web-guidance` | 现代 Web 平台最佳实践 skill 集（Chrome/Edge/Firefox/MDN 维护，仅含 skill，无扩展） |
 
 - `rpiv-ask-user-question` 带入 `@juicesharp/rpiv-config`，不是独立条目。
 - 不用 `@narumitw/pi-plan-mode`：它默认拦截其他扩展的工具，进入 `/plan` 后 `ask_user_question` 失效，除非在 `/plan tools` 中启用。
-- `pi-starship` 的配置在 `~/.pi/agent/pi-starship.toml`，不在本仓库。没有配置文件时保留 Pi 原生 footer，在 `/starship` 中选定预设或保存后才接管。`/starship` 预览预设、管理 profile、开配置会话；`/starship settings` 编辑 TOML；`/starship status` 看生效来源和诊断；`/starship help` 看字段说明；改写字段用包内 skill `/skill:configure-pi-starship`。它和 `@narumitw/pi-statusline`、`pi-powerline-footer` 占同一个 footer，同时装只有最后加载的生效。
 
 ## 更新
 
@@ -246,7 +254,7 @@ ponytail、mattpocock 五个 Agent 都装；answer-me-with-html 只在 Claude Co
    2. `__u_add_skill_families`：`npx skills update` 只更新已装的 skill，所以按 `--list` 重装飞书整组（装了 `aliyun` 时连同 AgentLoop 整组），补上新增的；安装输出只在失败时显示。
    3. `npx clawhub … update --all --force`：装了 `tccli` 时更新 tcapi，覆盖本地改动。
    4. `thcli +connect --target ~/.agents/skills`
-   5. `bl skill init`：重装全部 `bailian-*`，含新增的；`bl skill update` 不修复本地改过的文件，不用。
+   5. `__u_update_bailian_skills`：执行 `bl skill init` 重装全部 `bailian-*`（含新增的），并清理它在 `~/.gemini/skills`、`~/.gemini/antigravity-cli/skills` 生成的重复链接；`bl skill update` 不修复本地改过的文件，不用。
    6. `rex skill setup`：刷新 Rex 的 skill 存根和钩子。
    7. `__u_sanitize_skills`：修正 `$HOME` 内 `SKILL.md` 中破坏 YAML 解析或超过 1024 字符的 `description`。
    8. `aliyun plugin update`：更新 aliyun-cli 全部插件，含 AgentLoop。
@@ -261,7 +269,7 @@ ponytail、mattpocock 五个 Agent 都装；answer-me-with-html 只在 Claude Co
 4. **uv** 工具升级与缓存清理、**Mac App Store** 应用。
 5. **Yazi** 插件（最多重试三次），最后 **Mole** 清理。
 
-ego lite 和 Rex 是应用，`u` 不更新，它们的 skill 随应用版本变化。ego lite 用 `ego-browser upgrade` 更新；它可能弹窗确认并重启浏览器，所以不放进 `u`。
+ego lite 和 Rex 是应用，`u` 不更新，它们的 skill 随应用版本变化。ego lite 用 `ego-browser upgrade` 更新；它可能弹窗确认并重启浏览器，所以不放进 `u`。`no-mistakes` 由 First Mate 自带脚本维护，`u` 不更新也不同步。
 
 Brewfile 是全量清单，按 tap、brew、cask、mas 分类，本机只装一部分。`u` 只把新条目追加到同类末尾，从不删除，不记录 npm 全局包。卸载软件后手动删除对应行。
 

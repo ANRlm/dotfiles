@@ -255,6 +255,7 @@ roots.each do |root|
     entries = Dir.children(dir) rescue next
     skill = File.join(dir, "SKILL.md")
     if entries.include?("SKILL.md") && File.file?(skill)
+      next if File.basename(dir) == "no-mistakes"
       rp = File.realpath(skill) rescue next
       next if seen_files[rp]
       seen_files[rp] = true
@@ -297,11 +298,15 @@ function __u_sync_skills
             end
         end
     end
+    # Skills managed by external tools that keep their own copy in ~/.claude/skills.
+    set -l unmanaged_skills no-mistakes
     set -l failed 0
     for manifest in $manifests
         set -l source (path dirname "$manifest")
-        set -l link "$target/"(path basename "$source")
-        if contains -- (path basename "$source") $plugin_skills
+        set -l name (path basename "$source")
+        contains -- "$name" $unmanaged_skills; and continue
+        set -l link "$target/$name"
+        if contains -- "$name" $plugin_skills
             # Drop only a link this function made; anything else stays.
             if test -L "$link"; and test (path resolve "$link") = (path resolve "$source")
                 rm "$link"; or set failed 1
@@ -414,6 +419,28 @@ function __u_add_skill_families
     __u_quiet npx -y skills add $repo --skill alibabacloud-cli-guidance $agentloop --full-depth $opts </dev/null
 end
 
+# `bl skill init` also links into ~/.gemini/skills and ~/.gemini/antigravity-cli/skills;
+# Antigravity already reads ~/.agents/skills, so drop those duplicate links.
+function __u_update_bailian_skills
+    bl skill init --quiet; or return
+    set -l bailian_dir "$HOME/.bailian/skills"
+    set -l bailian_root (path resolve "$bailian_dir")
+    for dir in "$HOME/.gemini/skills" "$HOME/.gemini/antigravity-cli/skills"
+        test -d "$dir"; or continue
+        for entry in "$dir"/*
+            test -L "$entry"; or continue
+            set -l resolved (path resolve "$entry")
+            set -l raw (readlink "$entry")
+            if string match -q -- "$bailian_root/*" "$resolved"
+                or string match -q -- "$bailian_dir/*" "$raw"
+                rm "$entry"; or return
+            end
+        end
+        rmdir "$dir" 2>/dev/null
+    end
+    return 0
+end
+
 # Global packages except npm itself, which ships with Homebrew's node.
 function __u_npm_update
     set -l root (npm root -g); or return
@@ -502,7 +529,7 @@ function u --description "Update global tools, applications and plugins"
         end
         __u_has thcli; and __u_run "TokenHub skills updated" thcli +connect --target $shared </dev/null
         # init, not update: update leaves locally edited files as they are
-        __u_has bl; and __u_run "Bailian skills updated" bl skill init --quiet
+        __u_has bl; and __u_run "Bailian skills updated" __u_update_bailian_skills
         # The skill text follows the rex CLI; setup only refreshes the stub and session hooks.
         __u_has rex; and __u_run "Rex agent setup refreshed" rex skill setup </dev/null
         __u_run "Skill manifests sanitized" __u_sanitize_skills
