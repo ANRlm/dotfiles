@@ -1,3 +1,10 @@
+# ── Privacy ───────────────────────────────────────────────────────────
+
+export HOMEBREW_NO_ANALYTICS=1
+export DO_NOT_TRACK=1
+export DISABLE_TELEMETRY=1
+export DISABLE_ERROR_REPORTING=1
+
 # ── Agents ────────────────────────────────────────────────────────────
 
 # Claude Code, Codex and Antigravity CLI run commands in zsh; they use the 1Password service account, not the personal login

@@ -4,9 +4,16 @@ set -g fish_greeting ""
 set -gx EDITOR hx
 set -gx STARSHIP_CONFIG $HOME/.config/starship/starship.toml
 
+# ── Privacy ───────────────────────────────────────────────────────────
+
+set -gx DO_NOT_TRACK 1
+set -gx DISABLE_TELEMETRY 1
+set -gx DISABLE_ERROR_REPORTING 1
+
 # ── Homebrew ──────────────────────────────────────────────────────────
 
 set -gx HOMEBREW_NO_AUTO_UPDATE 1
+set -gx HOMEBREW_NO_ANALYTICS 1
 
 if test -x /opt/homebrew/bin/brew
     /opt/homebrew/bin/brew shellenv fish | source

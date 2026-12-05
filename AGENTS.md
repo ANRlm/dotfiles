@@ -48,12 +48,10 @@ ln -s ~/dotfiles/lazygit/config.yml "$HOME/Library/Application Support/lazygit/c
 
 ```fish
 ya pkg install
-pi install npm:modern-web-guidance
 pi install npm:pi-web-access
 pi install npm:pi-subagents
 pi install npm:pi-btw
 pi install npm:@juicesharp/rpiv-ask-user-question
-pi install npm:pi-tidy
 pi install npm:pi-open-tui
 ```
 
@@ -169,6 +167,7 @@ disabled = ["reference", "agent-store"]
 | --- | --- | --- |
 | `ponytail` | 全部五个 Agent | 常驻模式依赖会话启动钩子或 Pi 扩展，必须装插件而非 `npx skills add` |
 | `mattpocock` | 全部五个 Agent | 只装稳定版（`skills/engineering/`、`skills/productivity/`），全部从作者仓库安装（不用 `claude-plugins-official` 中固定在较早提交的版本） |
+| `modern-web-guidance` | 全部五个 Agent | 现代 Web 平台最佳实践（Chrome/Edge/Firefox/MDN 维护，含 `modern-web-guidance`、`chrome-extensions` 两个 skill，需 Node 22+） |
 | `answer-me-with-html` | 仅 Claude Code | Grok 通过兼容层加载，无需独立安装；其他三个 Agent 用 A2 的共享 skill |
 
 **按 Agent 安装**：
@@ -179,6 +178,8 @@ claude plugin marketplace add DietrichGebert/ponytail
 claude plugin install ponytail@ponytail
 claude plugin marketplace add mattpocock/skills
 claude plugin install mattpocock-skills@mattpocock
+claude plugin marketplace add GoogleChrome/modern-web-guidance
+claude plugin install modern-web-guidance@googlechrome
 claude plugin marketplace add QingYunA/answer-me-with-html
 claude plugin install answer-me-with-html@answer-me-with-html
 
@@ -187,20 +188,26 @@ codex plugin marketplace add DietrichGebert/ponytail
 codex plugin add ponytail@ponytail
 codex plugin marketplace add mattpocock/skills
 codex plugin add mattpocock-skills@mattpocock
+codex plugin marketplace add GoogleChrome/modern-web-guidance
+codex plugin add modern-web-guidance@googlechrome
 
 # Pi
 pi install npm:@dietrichgebert/ponytail
 pi install git:github.com/mattpocock/skills
+pi install npm:modern-web-guidance
 
 # Grok
 grok plugin install DietrichGebert/ponytail --trust
 grok plugin enable ponytail
 grok plugin install mattpocock/skills --trust
 grok plugin enable mattpocock-skills
+grok plugin install https://github.com/GoogleChrome/modern-web-guidance --trust
+grok plugin enable modern-web-guidance
 
 # Antigravity CLI
 agy plugin install https://github.com/DietrichGebert/ponytail
 agy plugin install https://github.com/mattpocock/skills
+agy plugin install https://github.com/GoogleChrome/modern-web-guidance
 ```
 
 **补充配置与说明**：
@@ -227,12 +234,12 @@ agy plugin install https://github.com/mattpocock/skills
 
 **完成标准**：
 
-- `claude plugin list` 的 user 作用域（不含 `@builtin`）只有 `ponytail`、`mattpocock-skills`、`answer-me-with-html`；`~/.claude/skills` 无这些插件自带 skill 的链接。
-- `codex plugin list` 中 `ponytail@ponytail`、`mattpocock-skills@mattpocock` 为 `installed, enabled`。
-- `pi list` 含 `npm:@dietrichgebert/ponytail` 与 `git:github.com/mattpocock/skills (filtered)`。
-- `agy plugin list --json` 含 `ponytail`、`mattpocock-skills`，均为 `enabled: true`。
-- `~/.claude/plugins/installed_plugins.json` 中 user 作用域插件的 `gitCommitSha` 等于 `~/.claude/plugins/marketplaces/<市场>` 的 `git rev-parse HEAD`；`ponytail`、`mattpocock` 的 skill 目录在五个 Agent 中 `diff -rq` 无差异。
-- 在 Git 仓库外运行 `grok inspect`：Plugins 含 `ponytail`、`mattpocock-skills`（来自 `~/.grok/installed-plugins`）与 `answer-me-with-html`（来自 `~/.claude/plugins`），均为 `user`、`enabled`。
+- `claude plugin list` 的 user 作用域（不含 `@builtin`）只有 `ponytail`、`mattpocock-skills`、`modern-web-guidance`、`answer-me-with-html`；`~/.claude/skills` 无这些插件自带 skill 的链接。
+- `codex plugin list` 中 `ponytail@ponytail`、`mattpocock-skills@mattpocock`、`modern-web-guidance@googlechrome` 为 `installed, enabled`。
+- `pi list` 含 `npm:@dietrichgebert/ponytail`、`git:github.com/mattpocock/skills (filtered)`、`npm:modern-web-guidance`。
+- `agy plugin list --json` 含 `ponytail`、`mattpocock-skills`、`modern-web-guidance`，均为 `enabled: true`。
+- `~/.claude/plugins/installed_plugins.json` 中 user 作用域插件的 `gitCommitSha` 等于 `~/.claude/plugins/marketplaces/<市场>` 的 `git rev-parse HEAD`；`ponytail`、`mattpocock`、`modern-web-guidance` 的 `SKILL.md` 在五个 Agent 中无差异。
+- 在 Git 仓库外运行 `grok inspect`：Plugins 含 `ponytail`、`mattpocock-skills`、`modern-web-guidance`（来自 `~/.grok/installed-plugins`）与 `answer-me-with-html`（来自 `~/.claude/plugins`），均为 `user`、`enabled`。
 
 ### A4. 收尾
 
@@ -245,6 +252,7 @@ agy plugin install https://github.com/mattpocock/skills
 ### Shell 与 Node
 
 - **Fish 配置**：缩写与函数在 [fish/config.fish](fish/config.fish) 与 [fish/functions/](fish/functions/)。PATH 在 `fish/config.fish` 顶部设定，对所有 Fish Shell 生效，`~/.local/bin` 在最前，确保 cchost 包装脚本优先于 Homebrew 同名命令。
+- **遥测关闭**：`fish/config.fish` 与 [zsh/zshenv](zsh/zshenv) 统一导出 `HOMEBREW_NO_ANALYTICS=1`、`DO_NOT_TRACK=1`、`DISABLE_TELEMETRY=1`、`DISABLE_ERROR_REPORTING=1`（覆盖 Homebrew、`modern-web-guidance`、`bl`、`npx skills`、`bun`、Claude Code、Grok 等）。本机各工具同时在各自配置中关闭遥测：`brew analytics off`、`gh config set telemetry disabled`、`~/.codex/config.toml`（`[analytics]` / `[feedback]`）、`~/.grok/config.toml`（`[features].telemetry` / `[telemetry].trace_upload` / `[diagnostics].error_reporting`）、`~/.bailian/config.json`（`telemetry: false`）。
 - **1Password 服务账号**：`fish/config.fish` 的 Agents 节与 [zsh/zshenv](zsh/zshenv) 在检测到 `CLAUDECODE`、`CODEX_THREAD_ID` 或 `ANTIGRAVITY_AGENT` 时，从钥匙串读取 `op-service-account` 导出为 `OP_SERVICE_ACCOUNT_TOKEN`；本人交互 Shell 不导出，`op` 走 App 集成。
 - **Node / npm / pnpm / mise**：全局 Node、npm、pnpm 来自 Homebrew；npm 随 Homebrew `node` 升级，`u` 不单独更新它；pnpm 版本跟随 `package.json` 的 `packageManager`。交互式 Shell 中 `mise` 按项目的 `.node-version` / `.nvmrc` 切换 Node，缺版本时在项目目录运行 `mise install`。[mise/config.toml](mise/config.toml) 设 `activate_shims = false`，shims 不进 PATH（避免在临时 `HOME` 测试下触发未信任配置报错）。
 
@@ -272,7 +280,7 @@ ln -sfn ~/dotfiles/fm-todos/fm-todos ~/.local/bin/fm-todos
 
 ### Pi
 
-扩展装在 `~/.pi/agent/npm/`（Git 包在 `~/.pi/agent/git/`），条目在 `~/.pi/agent/settings.json` 的 `packages` 中，不带版本号。`ponytail`、`mattpocock` 见 A3。
+扩展装在 `~/.pi/agent/npm/`（Git 包在 `~/.pi/agent/git/`），条目在 `~/.pi/agent/settings.json` 的 `packages` 中，不带版本号。`ponytail`、`mattpocock`、`modern-web-guidance` 见 A3。
 
 | 包 | 作用 |
 | --- | --- |
@@ -280,9 +288,7 @@ ln -sfn ~/dotfiles/fm-todos/fm-todos ~/.local/bin/fm-todos
 | `pi-web-access` | 联网（`web_search`、`fetch_content`、`get_search_content`、`source_check`）；配置读 `~/.pi/agent/web-search.json`，缓存在 `~/.pi/agent/web-search-cache/` |
 | `pi-subagents` | `subagent` 委派子会话，配 `bg_wait`、`contact_supervisor`、`subagent_supervisor`，附 `council-mode`、`pi-subagents` skill（用法见包内 `docs/` 与 `/subagents-guide`） |
 | `@juicesharp/rpiv-ask-user-question` | `ask_user_question` 结构化选项弹窗（最多四题，支持自定义答案）；会带入 `@juicesharp/rpiv-config`（非独立条目） |
-| `pi-tidy` | 折叠一轮工具调用为单行，保留编辑 diff、失败与运行中任务可见；需 Nerd Font；配置在 `~/.pi/agent/settings.json` 的 `tidy` 字段，改后 `/reload` |
-| `pi-open-tui` | 终端 UI 增强（头部信息、响应式 footer、带框编辑器、隐藏思考预览、耗时与速率统计、可选紧凑工具视图）；用 `/open-tui` 配置，保存在 `~/.pi/agent/open-tui.json`；与 `pi-tidy` 共存时保持 `Tool view` 为默认 `Native` |
-| `modern-web-guidance` | 现代 Web 平台最佳实践 skill 集（Chrome/Edge/Firefox/MDN 维护，仅含 skill） |
+| `pi-open-tui` | 终端 UI 增强（头部信息、响应式 footer、带框编辑器、隐藏思考预览、耗时与速率统计、可选紧凑工具视图）；用 `/open-tui` 配置，保存在 `~/.pi/agent/open-tui.json` |
 
 - 不用 `@narumitw/pi-plan-mode`：默认拦截其他扩展工具，进入 `/plan` 后 `ask_user_question` 失效（除非在 `/plan tools` 中启用）。
 
