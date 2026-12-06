@@ -59,7 +59,6 @@ cask "upscayl"
 cask "zed"
 cask "token-monitor"
 cask "font-monaspace"
-cask "rustdesk"
 mas "QQ", id: 451108668
 mas "WPS Office", id: 1443749478
 mas "微信", id: 836500024

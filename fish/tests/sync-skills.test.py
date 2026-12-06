@@ -114,16 +114,6 @@ class SkillLinkTests(unittest.TestCase):
         self.skill("@two/duplicate")
         self.assertIn("Skill link conflict:", self.sync(success=False).stderr)
 
-    def test_unmanaged_no_mistakes_is_skipped(self):
-        self.skill("no-mistakes")
-        claude_copy = self.claude / "skills/no-mistakes"
-        claude_copy.mkdir(parents=True)
-        sentinel = claude_copy / "SKILL.md"
-        sentinel.write_text("FirstMate copy")
-        self.sync()
-        self.assertFalse(claude_copy.is_symlink())
-        self.assertEqual(sentinel.read_text(), "FirstMate copy")
-
 
 class AgySkillLinkTests(unittest.TestCase):
     def setUp(self):
@@ -384,16 +374,6 @@ class SkillSanitizeTests(unittest.TestCase):
         updated = manifest.read_bytes().decode("utf-8")
         self.assertIn("\r\nlicense: MIT\r\n---\r\n\r\nBody\r\n", updated)
         self.assertEqual(self.parse_json_description(manifest), "Runs jobs: fast")
-
-    def test_unmanaged_no_mistakes_is_untouched(self):
-        content = "---\nname: no-mistakes\ndescription: bad: unquoted colon\n---\n"
-        shared = self.write_skill(self.shared / "no-mistakes", content)
-        claude = self.write_skill(self.home / ".claude/skills/no-mistakes", content)
-
-        result = self.sanitize()
-        self.assertEqual(result.stdout, "")
-        self.assertEqual(shared.read_text(encoding="utf-8"), content)
-        self.assertEqual(claude.read_text(encoding="utf-8"), content)
 
 
 class BailianSkillUpdateTests(unittest.TestCase):

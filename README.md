@@ -11,7 +11,6 @@ Apple Silicon macOS 个人配置
 | [git/](git/)、[lazygit/](lazygit/) | Git 与 lazygit |
 | [starship/](starship/) | 提示符 |
 | [mise/](mise/) | 按项目切换 Node 版本 |
-| [fm-todos/](fm-todos/) | FirstMate 只读终端看板 |
 | [Brewfile](Brewfile) | 软件清单 |
 
 ## 安装

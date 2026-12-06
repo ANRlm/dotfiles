@@ -255,7 +255,6 @@ roots.each do |root|
     entries = Dir.children(dir) rescue next
     skill = File.join(dir, "SKILL.md")
     if entries.include?("SKILL.md") && File.file?(skill)
-      next if File.basename(dir) == "no-mistakes"
       rp = File.realpath(skill) rescue next
       next if seen_files[rp]
       seen_files[rp] = true
@@ -298,13 +297,10 @@ function __u_sync_skills
             end
         end
     end
-    # Skills managed by external tools that keep their own copy in ~/.claude/skills.
-    set -l unmanaged_skills no-mistakes
     set -l failed 0
     for manifest in $manifests
         set -l source (path dirname "$manifest")
         set -l name (path basename "$source")
-        contains -- "$name" $unmanaged_skills; and continue
         set -l link "$target/$name"
         if contains -- "$name" $plugin_skills
             # Drop only a link this function made; anything else stays.

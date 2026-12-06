@@ -138,9 +138,9 @@ __u_sync_agy_skills
 
 **同步与清理函数**（定义在 [fish/functions/u.fish](fish/functions/u.fish)）：
 
-- **`__u_sync_skills`**：递归查找共享目录的 `SKILL.md`（含 `@tencent-adm/...` 等作用域目录），在 `~/.claude/skills` 建同名链接（已有正确链接不动，不受继承的 `CLAUDE_CONFIG_DIR` 影响）。跳过并删除 user 作用域 Claude 插件自带 skill 的链接；跳过 FirstMate 管理的 `no-mistakes`。遇到同名目录、指向别处的链接或坏链接时报错并返回失败，不覆盖，冲突交本人确认。
+- **`__u_sync_skills`**：递归查找共享目录的 `SKILL.md`（含 `@tencent-adm/...` 等作用域目录），在 `~/.claude/skills` 建同名链接（已有正确链接不动，不受继承的 `CLAUDE_CONFIG_DIR` 影响）。跳过并删除 user 作用域 Claude 插件自带 skill 的链接。遇到同名目录、指向别处的链接或坏链接时报错并返回失败，不覆盖，冲突交本人确认。
 - **`__u_sync_agy_skills`**：跳过共享目录中直接含 `SKILL.md` 的顶层目录，在其他子目录递归查找 `SKILL.md` 并链到 `~/.gemini/config/skills`；无嵌套 skill 时不创建目标目录。遇到与顶层 skill 同名、同名目录、指向别处的链接或坏链接时报错并返回失败，冲突交本人确认。
-- **`__u_sanitize_skills`**：扫描 `~/.agents/skills`、`~/.pi/agent/skills`、`~/.claude/skills` 中 `$HOME` 内的 `SKILL.md`（区分大小写、按真实路径去重，跳过 `$HOME` 外文件与 `no-mistakes`），用系统 `ruby` 将导致 YAML 解析失败或非字符串的 `description` 改为 JSON 引号串，并将超过 1024 UTF-16 码元的 `description` 截断加 `…`，消除 Pi 启动警告。
+- **`__u_sanitize_skills`**：扫描 `~/.agents/skills`、`~/.pi/agent/skills`、`~/.claude/skills` 中 `$HOME` 内的 `SKILL.md`（区分大小写、按真实路径去重，跳过 `$HOME` 外文件），用系统 `ruby` 将导致 YAML 解析失败或非字符串的 `description` 改为 JSON 引号串，并将超过 1024 UTF-16 码元的 `description` 截断加 `…`，消除 Pi 启动警告。
 
 **Grok 排除百炼文档页**：百炼 skill 含名为 `skill.md` 的文档页，macOS 路径不区分大小写，Grok 会误将其识别为 skill（其余 Agent 只认 `SKILL.md`）。在 `~/.grok/config.toml` 添加：
 
@@ -263,21 +263,6 @@ agy plugin install https://github.com/GoogleChrome/modern-web-guidance
 - **Git**：全局忽略 `.env`、`.env.*`、`*.key`、`*.pem` 等凭证文件，放行 `.env.example`、`.env.template`。
 - **lazygit**：不读 `core.pager`，Delta 在 [lazygit/config.yml](lazygit/config.yml) 单独配置。Diff 视图关闭自动换行，避免续行从第 0 列覆盖 Delta 行号栏。
 
-### fm-todos
-
-[fm-todos/](fm-todos/) 是 FirstMate（`~/firstmate`）的只读终端看板（Go + Bubble Tea），按需在装了 FirstMate 的机器上构建。编译产物 `fm-todos/fm-todos` 由 `.gitignore` 排除，通过 `~/.local/bin/fm-todos` 暴露：
-
-```sh
-cd ~/dotfiles/fm-todos && mise exec go -- go build -ldflags="-s -w" -o fm-todos .
-ln -sfn ~/dotfiles/fm-todos/fm-todos ~/.local/bin/fm-todos
-```
-
-- **视图与架构图**：宽屏展示 2D 拓扑架构图与右侧详情面板，窄屏自动切为竖屏分组清单（`m` 手动切换）。所有未结束任务直接展示（含待合并、待收尾），每个 Second Mate 占一列；First Mate 直属任务不算 Second Mate，有 Second Mate 时按组织架构图「助理位」排在主干两侧（位于 Second Mate 行上方），无 Second Mate 时按网格展开在 First Mate 下方。标题栏显示「待你处理 / 进行中 / 排期」计数与「N前更新」；连线和卡片边框与背景对比度 ≥ 3:1；每组末尾有「排期 N 项」块；同列阻塞依赖用紫色虚线括出，跨列依赖在卡片上以「⛓ 等」标注。
-- **按键**：`?` 查看全部快捷键，底栏只显示当前节点可用操作；与 yazi 共有的操作兼容 yazi 键位（`Tab` 开关详情、`J`/`K` 滚动详情、`f` 过滤、`[`/`]` 切换清单分组标签），不新增原本没有的操作。`Enter` 开关详情（打开时 `j`/`k` 移动选中、详情跟随）；`f`/`/` 实时过滤（匹配 ID、标题、仓库、状态、agent，空格分多词，`Esc` 清除）；`o` 打开 PR 或报告；`y` 复制 PR 链接、报告路径或 ID（`pbcopy`）；`t` 跳到任务所在终端，按 meta 的 `backend` 调用 `rex`（先 `session.select` 切 Rex App 再 `focus`）、`herdr tab focus` 或 `tmux switch-client` / `select-window`。
-- **刷新与完成判定**：通过 `fsnotify` 监听本地 home 的 `data/`、`state/`（变化后约 0.3 秒刷新），辅以 15 秒心跳兜底（覆盖远端 home 与超时检测）。读取失败、FirstMate 未运行、心跳滞后或数据超 5 分钟未刷新时，标题下分隔线变为黄色告警条。完成状态以 backlog 为准：backlog 中已落地（如 `[x] … (merged …)`）的任务及 PR 不会作为「待合并」出现在 Captain 待办里（FirstMate PR 台账依赖缓存观测，外部合并后可能有延迟）。
-- **参数**：`--version` 输出构建时 Go 写入的 git 提交号（`-dirty` 表示有未提交改动）；`--theme auto|dark|light` 覆盖终端背景色检测。
-- **代码职责**：`model.go`（类型）、`source.go`（读 FirstMate 文件）、`classify.go`（任务状态与 `Badge*` 徽章常量，比较徽章统一用常量）、`topology.go`（组装拓扑）、`layout.go` / `canvas.go`（架构图布局与绘制）、`list_view.go`、`inspector.go`、`ui.go`、`filter.go`、`actions.go`、`watch.go`。
-
 ### Pi
 
 扩展装在 `~/.pi/agent/npm/`（Git 包在 `~/.pi/agent/git/`），条目在 `~/.pi/agent/settings.json` 的 `packages` 中，不带版本号。`ponytail`、`mattpocock`、`modern-web-guidance` 见 A3。
@@ -318,7 +303,7 @@ ln -sfn ~/dotfiles/fm-todos/fm-todos ~/.local/bin/fm-todos
 
 **例外与 Brewfile 规则**：
 
-- **不经 `u` 更新**：`ego lite` 和 `Rex` 随应用版本更新（`ego-browser upgrade` 可能弹窗重启浏览器，不放进 `u`）；`no-mistakes` 由 FirstMate 自带脚本维护，`u` 不更新也不同步。
+- **不经 `u` 更新**：`ego lite` 和 `Rex` 随应用版本更新（`ego-browser upgrade` 可能弹窗重启浏览器，不放进 `u`）。
 - **Brewfile**：全量清单，按 `tap`、`brew`、`cask`、`mas` 分组，本机可只装一部分。`u` 只把新条目追加到同类末尾，从不删除，也不记录 npm 全局包；卸载软件后需手动删除对应行。
 
 ## 测试
@@ -329,10 +314,4 @@ ln -sfn ~/dotfiles/fm-todos/fm-todos ~/.local/bin/fm-todos
 fish --no-config --no-execute fish/functions/u.fish
 python3 fish/tests/runtime.test.py
 python3 fish/tests/sync-skills.test.py
-```
-
-改了 `fm-todos` 就运行（需要 `~/firstmate` 与 `mise` 中的 Go）：
-
-```sh
-cd ~/dotfiles/fm-todos && mise exec go -- go test ./... && python3 test_panel.py
 ```
