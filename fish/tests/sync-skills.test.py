@@ -412,5 +412,37 @@ class BailianSkillUpdateTests(unittest.TestCase):
         self.assertTrue((codex_skills / "bailian-cli").is_symlink())
 
 
+class PruneDuplicateSkillLinksTests(unittest.TestCase):
+    def test_prunes_links_named_like_top_level_shared_skills(self):
+        temp = tempfile.TemporaryDirectory(prefix="prune links 'quoted' ")
+        self.addCleanup(temp.cleanup)
+        home = Path(temp.name).resolve()
+        shared = home / ".agents/skills"
+        for name in ("orca-cli", "@scope/nested"):
+            (shared / name).mkdir(parents=True)
+            (shared / name / "SKILL.md").write_text("x")
+
+        grok = home / ".grok/skills"
+        agy = home / ".gemini/config/skills"
+        pi = home / ".pi/agent/skills"
+        codex = home / ".codex/skills"
+        for d in (grok, agy, pi, codex):
+            d.mkdir(parents=True)
+            (d / "orca-cli").symlink_to(shared / "orca-cli")
+        (agy / "nested").symlink_to(shared / "@scope/nested")
+        (grok / "own").mkdir()
+
+        result = subprocess.run(
+            ["fish", "--no-config", "-c", 'source "$UPDATE"; __u_prune_duplicate_skill_links'],
+            env={**os.environ, "HOME": str(home), "UPDATE": str(UPDATE)}, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((grok / "orca-cli").is_symlink())
+        self.assertTrue((grok / "own").is_dir())
+        self.assertFalse(pi.exists())
+        self.assertEqual([p.name for p in agy.iterdir()], ["nested"])
+        self.assertTrue((codex / "orca-cli").is_symlink())
+
+
 if __name__ == "__main__":
     unittest.main()

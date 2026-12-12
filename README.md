@@ -22,8 +22,11 @@ git clone git@github.com:ANRlm/dotfiles.git ~/dotfiles
 brew bundle --file=~/dotfiles/Brewfile
 ```
 
-之后的步骤在 [AGENTS.md](AGENTS.md#部署新机器)，可以直接交给 Agent 执行。
+之后的步骤在 [docs/new-machine.md](docs/new-machine.md)，可以直接交给 Agent 执行。
 
 ## 文档
 
-- [AGENTS.md](AGENTS.md)：写给 Agent 的部署步骤、配置说明和维护规则。
+- [AGENTS.md](AGENTS.md)：写给 Agent 的规则、配置要点和文档索引。
+- [docs/new-machine.md](docs/new-machine.md)：部署新机器。
+- [docs/agent-tools.md](docs/agent-tools.md)：编码 Agent 的 skill、插件与配套 CLI。
+- [docs/update.md](docs/update.md)：`u` 更新命令的行为。

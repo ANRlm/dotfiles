@@ -437,6 +437,23 @@ function __u_update_bailian_skills
     return 0
 end
 
+# Installers (bl, Orca, ego lite) link shared skills into agent-private dirs;
+# those agents already read ~/.agents/skills, so drop links named like a top-level shared skill.
+function __u_prune_duplicate_skill_links
+    set -l shared "$HOME/.agents/skills"
+    test -d "$shared"; or return 1
+    for dir in "$HOME/.pi/agent/skills" "$HOME/.grok/skills" "$HOME/.gemini/skills" "$HOME/.gemini/antigravity-cli/skills" "$HOME/.gemini/config/skills"
+        test -d "$dir"; or continue
+        for entry in "$dir"/*
+            test -L "$entry"; or continue
+            test -f "$shared/"(path basename "$entry")/SKILL.md; or continue
+            rm "$entry"; or return
+        end
+        rmdir "$dir" 2>/dev/null
+    end
+    return 0
+end
+
 # Global packages except npm itself, which ships with Homebrew's node.
 function __u_npm_update
     set -l root (npm root -g); or return
@@ -528,6 +545,7 @@ function u --description "Update global tools, applications and plugins"
         __u_has bl; and __u_run "Bailian skills updated" __u_update_bailian_skills
         # The skill text follows the rex CLI; setup only refreshes the stub and session hooks.
         __u_has rex; and __u_run "Rex agent setup refreshed" rex skill setup </dev/null
+        __u_run "Duplicate skill links pruned" __u_prune_duplicate_skill_links
         __u_run "Skill manifests sanitized" __u_sanitize_skills
     else
         echo "  $shared not found, shared skills skipped"

@@ -42,8 +42,6 @@ if set -q CLAUDECODE; or set -q CODEX_THREAD_ID; or set -q ANTIGRAVITY_AGENT
     set -gx OP_SERVICE_ACCOUNT_TOKEN (security find-generic-password -a "$USER" -s op-service-account -w 2>/dev/null)
 end
 
-set -gx PONYTAIL_HIDE_STATUS 1
-
 if not status is-interactive
     return
 end
