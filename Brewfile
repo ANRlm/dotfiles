@@ -1,6 +1,6 @@
 tap "oven-sh/bun", trusted: true
 tap "tencentcloud/tccli"
-tap "tw93/tap", trusted: true
+tap "lighthouser-agent/tap", "https://github.com/lighthouser-agent/homebrew-tap.git"
 brew "aliyun-cli"
 brew "bash"
 brew "bat"
@@ -22,6 +22,7 @@ brew "mole"
 brew "node"
 brew "openjdk@17"
 brew "oven-sh/bun/bun", trusted: true
+brew "pango"
 brew "pi-coding-agent"
 brew "pnpm"
 brew "ripgrep"
@@ -30,6 +31,7 @@ brew "tencentcloud/tccli/tccli", trusted: true
 brew "uv"
 brew "yazi"
 brew "zoxide"
+brew "lighthouser-agent/tap/lh-eval", trusted: true
 cask "1password"
 cask "1password-cli"
 cask "antigravity-cli"
@@ -41,7 +43,6 @@ cask "font-jetbrains-mono-nerd-font"
 cask "font-meslo-lg-nerd-font"
 cask "ghostty"
 cask "google-chrome"
-cask "grok-build"
 cask "iina"
 cask "keepingyouawake"
 cask "keka"
@@ -56,6 +57,8 @@ cask "typora"
 cask "upscayl"
 cask "zed"
 cask "token-monitor"
+cask "gcloud-cli"
+cask "miaoyan"
 mas "QQ", id: 451108668
 mas "WPS Office", id: 1443749478
 mas "微信", id: 836500024

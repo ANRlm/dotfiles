@@ -67,7 +67,7 @@ end
 # One "id<TAB>scope<TAB>projectPath" line per updatable Claude plugin.
 function __u_claude_plugins
     set -l json (claude plugin list --json); or return
-    printf '%s\n' $json | jq -sr 'if length != 1 or (.[0] | type) != "array" then error("Expected one plugin array") else .[0] end | [.[] | select((.id | endswith("@skills-dir") or endswith("@builtin") | not) and .scope != "managed") | [.id, (.scope // "user"), (.projectPath // "")] | @tsv] | unique[]'
+    printf '%s\n' $json | jq -sr 'if length != 1 or (.[0] | type) != "array" then error("Expected one plugin array") else .[0] end | [.[] | select((.id | endswith("@skills-dir") or endswith("@builtin") or endswith("@inline") | not) and (.scope != "managed") and (.scope != "session")) | [.id, (.scope // "user"), (.projectPath // "")] | @tsv] | unique[]'
 end
 
 # One "name<TAB>path" line per installed Antigravity plugin.
@@ -442,7 +442,7 @@ end
 function __u_prune_duplicate_skill_links
     set -l shared "$HOME/.agents/skills"
     test -d "$shared"; or return 1
-    for dir in "$HOME/.pi/agent/skills" "$HOME/.grok/skills" "$HOME/.gemini/skills" "$HOME/.gemini/antigravity-cli/skills" "$HOME/.gemini/config/skills"
+    for dir in "$HOME/.pi/agent/skills" "$HOME/.gemini/skills" "$HOME/.gemini/antigravity-cli/skills" "$HOME/.gemini/config/skills"
         test -d "$dir"; or continue
         for entry in "$dir"/*
             test -L "$entry"; or continue
@@ -529,7 +529,7 @@ function u --description "Update global tools, applications and plugins"
 
     # ── Agent skills & plugins ────────────────────────────────────────
 
-    # Shared skills live in ~/.agents/skills: Codex, Pi, Grok and Antigravity CLI read it directly
+    # Shared skills live in ~/.agents/skills: Codex, Pi and Antigravity CLI read it directly
     # (Antigravity CLI scans one level deep, so deeper scoped skills are symlinked into ~/.gemini/config/skills),
     # and Claude Code reads per-skill symlinks in ~/.claude/skills.
     __u_section "Agent skills & plugins"
@@ -574,7 +574,6 @@ function u --description "Update global tools, applications and plugins"
     end
     __u_has codex; and __u_run "Codex marketplaces upgraded" codex plugin marketplace upgrade
     __u_has pi; and __u_run "Pi packages updated" pi update --extensions
-    __u_has grok; and __u_run "Grok plugins updated" grok plugin update
     if __u_has agy
         test -d $shared; and __u_run "Antigravity nested skill links synced" __u_sync_agy_skills
         set -l plugins (__u_agy_plugins)

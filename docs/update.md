@@ -25,8 +25,7 @@
    10. `__u_sync_skills`，再更新 Claude 插件市场与插件：user 作用域直接更新，project/local 作用域进入对应目录更新（目录不存在则跳过）。`claude plugin update` 只比对版本号，所以 user 作用域插件的 `gitCommitSha` 落后于市场 checkout 时自动卸载重装（仅限市场内相对路径插件）。
    11. `codex plugin marketplace upgrade`
    12. `pi update --extensions`：更新 `~/.pi/agent/settings.json` 全部 Pi 包。
-   13. `grok plugin update`
-   14. `__u_sync_agy_skills`，再检查 `agy plugin list --json` 中含 `.git` 与 `origin` 的插件：用 `git ls-remote` 比对远端 `HEAD`，落后时重跑 `agy plugin install <origin_url>`（重做清单转换并保留启用态）；无 `origin` 的 Marketplace 插件跳过。
+   13. `__u_sync_agy_skills`，再检查 `agy plugin list --json` 中含 `.git` 与 `origin` 的插件：用 `git ls-remote` 比对远端 `HEAD`，落后时重跑 `agy plugin install <origin_url>`（重做清单转换并保留启用态）；无 `origin` 的 Marketplace 插件跳过。
 4. **Python / uv**：升级全部 `uv` 工具并清理缓存。
 5. **Mac App Store**：`mas update`。
 6. **Yazi & Mole**：升级 Yazi 插件（最多重试三次），最后运行 `mo clean` 清理。
@@ -34,7 +33,9 @@
 ## 不经 `u` 更新
 
 - `ego lite`、`Rex`、`Orca` 随应用版本更新（`ego-browser upgrade` 可能弹窗重启浏览器，所以不放进 `u`）。
+- `lh-eval` 的 CLI 随 Homebrew 升级，内置 skill 需手动运行 `lh-eval skill install` 同步。
 - `cchost` skill 由本人在 iCloud Drive 中维护。
+- Kami 独立虚拟环境（`~/.local/share/kami/venv`）与字体（`~/.local/share/fonts/kami`），以及写入 `~/.claude/CLAUDE.md` 的 Waza 全局规则块，按 [agent-tools.md](agent-tools.md#5-配置-kami-渲染环境与-mcp) 中的步骤按需重跑更新。
 
 ## Brewfile
 

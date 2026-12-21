@@ -1,6 +1,7 @@
 # ── Local Files ───────────────────────────────────────────────────────
 
 .DS_Store
+.claude/settings.local.json
 
 # ── Plugins (installed by their managers) ─────────────────────────────
 
