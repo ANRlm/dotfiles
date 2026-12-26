@@ -229,7 +229,7 @@ pi mcp add cua-driver -- "$HOME/.local/bin/cua-driver" mcp
 
 从 `~/.agents/skills/orca-cli/SKILL.md` 的 `description` 删除内置浏览器用途和网页测试触发词，保留其余用途与加载命令。用 `orca skills update --skill orca-cli --dry-run` 确认跳过本地修改。`--force` 会覆盖本地入口。应用内置的浏览器命令仍在，`orca skills get orca-cli` 按应用版本提供指南。
 
-**完成标准**：`claude mcp get cua-driver` 与 `pi mcp list` 显示已连接，`codex mcp get cua-driver` 和 `agy mcp list` 显示启用。连接后运行 `cua-driver call check_permissions '{"prompt":false}'`，确认来源是 driver-daemon 且两项授权均为 true。缺权限时由本人运行 `cua-driver permissions grant`，按提示为 Cua Driver 开启辅助功能和屏幕录制。用 `cua-driver call get_screen_size '{}'` 验证只读调用。
+**完成标准**：`claude mcp get cua-driver` 与 `pi mcp list` 显示已连接，`codex mcp get cua-driver` 和 `agy mcp list` 显示启用。连接后运行 `cua-driver call check_permissions '{"prompt":false}'`，确认来源是 driver-daemon 且两项授权均为 true。缺权限时由本人运行 `cua-driver permissions grant`，按提示为 Cua Driver 开启辅助功能和屏幕录制。用 `cua-driver call list_windows '{}'` 验证只读调用。
 
 ### 6. 配置 Waza 全局规则（可选）
 
