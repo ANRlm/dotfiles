@@ -37,7 +37,7 @@ skill 统一放在共享目录 `~/.agents/skills`，每个 Agent 只从一处读
 
 ### 命令路由
 
-- `claude`、`codex` 解析到 `~/.local/bin` 中的 cchost 包装脚本：`claude` 只走 cchost；`codex`（及兼容别名 `codex official`）默认用官方 ChatGPT 登录，`codex cchost` 走 cchost。
+- `claude`、`codex-cchost` 解析到 `~/.local/bin` 中的 cchost 包装脚本：`claude` 只走 cchost；`codex` 直接运行官方 CLI 并使用官方 ChatGPT 登录，`codex-cchost` 走 cchost。
 - cchost 管理默认目录 `~/.claude`，Claude 全局状态在 `~/.claude.json`；Codex 使用独立 cchost Profile。`fish/config.fish` 与包装脚本均清除 `CLAUDE_CONFIG_DIR`。
 - `pi`、`agy` 直接运行 Homebrew 安装的命令并使用各自登录。
 - `jq` 使用 macOS 自带的 `/usr/bin/jq`，供 `u` 解析 Claude 与 Antigravity CLI 的插件列表。
@@ -111,7 +111,7 @@ skill 统一放在共享目录 `~/.agents/skills`，每个 Agent 只从一处读
 
 ### 1. 检查命令路由
 
-**完成标准**：`command -v claude codex pi agy node jq` 每项有输出（装云平台工具的机器还有 `aliyun tccli`）；`claude`、`codex` 分别为 `~/.local/bin/claude`、`~/.local/bin/codex`；`set -q CLAUDE_CONFIG_DIR` 返回 1。
+**完成标准**：`command -v claude codex codex-cchost pi agy node jq` 每项有输出（装云平台工具的机器还有 `aliyun tccli`）；`claude`、`codex-cchost` 分别为 `~/.local/bin/claude`、`~/.local/bin/codex-cchost`，`codex` 为 `/opt/homebrew/bin/codex`；`set -q CLAUDE_CONFIG_DIR` 返回 1。
 
 ### 2. 安装配套 CLI 与应用
 
