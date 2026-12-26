@@ -10,13 +10,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 UPDATE_SCRIPT = r'''
 source "$AUDIT_ROOT/fish/functions/u.fish"
-for name in brew npm pnpm mise npx thcli bl aliyun tccli rex codex pi uv mas ya mo bash __u_brewfile_merge __u_sync_skills __u_sync_agy_skills __u_add_skill_families __u_sanitize_skills
+for name in brew npm pnpm mise npx aliyun tccli rex codex pi uv mas ya mo bash __u_brewfile_merge __u_sync_skills __u_sync_agy_skills __u_add_skill_families __u_sanitize_skills
     eval "function $name; return 0; end"
 end
 # Pretend the CLIs in $MISSING are not installed, even if the machine has them.
 function type
     contains -- $argv[-1] (string split ' ' -- "$MISSING"); and return 1
     builtin type $argv
+end
+function cua-driver
+    echo "CUA $argv $CUA_DRIVER_NO_CONNECT $CUA_DRIVER_NO_TEST $CUA_DRIVER_RS_NO_MODIFY_PATH"
 end
 function claude
     if test "$argv[2]" = list
@@ -52,6 +55,13 @@ class RuntimeTests(unittest.TestCase):
     def update(self, **overrides):
         return subprocess.run(['fish', '--no-config', '-c', UPDATE_SCRIPT],
                               env={**self.env, **overrides}, capture_output=True, text=True, timeout=20)
+
+    def test_cua_driver_updates_without_agent_setup(self):
+        result = self.update()
+        self.assertIn('CUA update --apply 1 1 1', result.stdout)
+        missing = self.update(MISSING='cua-driver')
+        self.assertEqual(missing.returncode, 0, missing.stderr)
+        self.assertNotIn('CUA update', missing.stdout)
 
     def test_plugin_query_and_parse_failures_reach_final_status(self):
         for overrides in ({'CLAUDE_EXIT': '42'}, {'CLAUDE_LIST': '{broken'},
@@ -122,15 +132,12 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(result.stdout.split(), ['lark-im', 'alibabacloud-agentloop-dataset'])
 
     def test_missing_cloud_skill_clis_are_skipped(self):
-        result = self.update(MISSING='thcli bl aliyun tccli rex')
+        result = self.update(MISSING='aliyun tccli rex')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('tccli not installed, skipped', result.stdout)
         self.assertNotIn('ClawHub skills updated', result.stdout)
-        self.assertIn('thcli not installed, skipped', result.stdout)
-        self.assertIn('bl not installed, skipped', result.stdout)
         self.assertIn('aliyun not installed, skipped', result.stdout)
         self.assertIn('rex not installed, skipped', result.stdout)
-        self.assertNotIn('TokenHub skills updated', result.stdout)
 
     def test_agentloop_skills_need_aliyun(self):
         script = r'''

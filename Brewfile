@@ -35,7 +35,6 @@ brew "lighthouser-agent/tap/lh-eval", trusted: true
 cask "1password"
 cask "1password-cli"
 cask "antigravity-cli"
-cask "betterdisplay"
 cask "claude-code@latest"
 cask "codex"
 cask "flowvision"

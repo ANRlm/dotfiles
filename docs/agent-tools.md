@@ -3,7 +3,7 @@
 四个 Agent——Claude Code、Codex、Pi、Antigravity CLI（`agy`）——的 skill、插件、MCP Server、全局规则与配套 CLI：布局规则、清单、部署步骤。
 
 - **只在本人要求时部署**，不是每台机器都装。
-- **云平台与内部工具按机器选装**：阿里云（`aliyun-cli`、AgentLoop）、腾讯云（`tccli`、`tcapi`）、TokenHub（`thcli`）、百炼（`bl`）、`lh-eval` 与 `ego lite` 只在开发机部署，执行前先确认本机是否需要。不装的机器跳过它们的安装命令、skill 与对应完成标准。
+- **云平台与内部工具按机器选装**：阿里云（`aliyun-cli`、AgentLoop）、腾讯云（`tccli`、`tcapi`）、TokenHub（`thcli`）、百炼（`bl`）与 `lh-eval` 只在开发机部署，执行前先确认本机是否需要。不装的机器跳过它们的安装命令、skill 与对应完成标准。
 
 ## 布局
 
@@ -18,7 +18,7 @@ skill 统一放在共享目录 `~/.agents/skills`，每个 Agent 只从一处读
 | Pi | 直接读共享目录 | `~/.pi/agent/skills` |
 | Antigravity CLI | 直接读共享目录，只读一层；嵌套 skill（如 `@tencent-adm/tencentcloud-api-skill`）由 `__u_sync_agy_skills` 链到 `~/.gemini/config/skills` | `~/.gemini/config/skills`、`~/.gemini/skills`、`~/.gemini/antigravity-cli/skills` |
 
-**私有目录保持无重复**：除上表写明的链接外，私有目录里没有与共享 skill 同名的链接或副本，否则同一个 skill 会加载两次。因此安装 skill 时目标只选 `-a claude-code -a codex -a pi`（不用 `-a antigravity-cli`）。`bl`、Orca、`ego lite` 的安装程序会自行往私有目录建链接，由 `__u_prune_duplicate_skill_links` 清掉。例外：Codex 的 `.system/`、`bl` 在 `~/.codex/skills` 建的指向 `~/.bailian/skills` 的链接（Codex 按真实路径去重），以及 `visual-explainer` 指向各自插件目录的 skill 软链（不在共享目录中，不受清理影响）。
+**私有目录保持无重复**：除上表写明的链接外，私有目录里没有与共享 skill 同名的链接或副本，否则同一个 skill 会加载两次。因此安装 skill 时目标只选 `-a claude-code -a codex -a pi`（不用 `-a antigravity-cli`）。Orca、`ego lite` 的安装程序会自行往私有目录建链接，由 `__u_prune_duplicate_skill_links` 清掉。例外：Codex 的 `.system/`。
 
 ### 全局指令的位置
 
@@ -62,19 +62,18 @@ skill 统一放在共享目录 `~/.agents/skills`，每个 Agent 只从一处读
 
 ### Skill
 
-全部在共享目录，四个 Agent 共用。
+全部在共享目录，四个 Agent 共用。百炼与 TokenHub 只装 CLI（`bl`、`thcli`），不装 skill：两家共 50 多个，描述会占满 Claude Code 的 skill 列表篇幅。因此不运行 `bl skill init` 与 `thcli +connect`。
 
 | Skill | 来源与说明 |
 | --- | --- |
 | `kami` | `tw93/kami`；专业文档（PDF / PPTX / 落地页）排版，渲染环境与 MCP 见「[配置 Kami 渲染环境与 MCP](#5-配置-kami-渲染环境与-mcp)」 |
 | `think`、`ui`、`check`、`hunt`、`write`、`learn`、`read`、`health` | `tw93/Waza`；工程工作流八个 skill，可选全局规则见「[配置 Waza 全局规则](#6-配置-waza-全局规则可选)」 |
+| `archify`、`archify-pr` | [archify.si](https://archify.si/)（源码 `tt-a1i/archify`）；生成可交互、可离线编辑的 HTML 图表与单页讲解，`archify-pr` 为 PR 变更配图并依赖 `archify` |
 | `lark-*` | 飞书官方清单全部 skill，由 `__u_add_skill_families` 安装 |
 | `alibabacloud-cli-guidance`、`alibabacloud-agentloop-*` | `aliyun/alibabacloud-aiops-skills`；装了 `aliyun` 时由 `__u_add_skill_families` 一并安装 |
-| `thcli-*` | TokenHub skill，随 `thcli` 提供 |
-| `bailian-*` | 百炼仓库全部 `bailian-*`，实体在 `~/.bailian/skills`，由 `bl skill init` 安装 |
 | `tcapi` | 腾讯云 API，依赖 `tccli`；官方仅在 ClawHub 发布（GitHub 同名仓库为非官方翻译版），目录为 `@tencent-adm/tencentcloud-api-skill` |
 | `ego-browser` | `ego lite` 首次引导时自动将 `~/.agents/skills/ego-browser` 链到应用内置 skill |
-| `orca-cli`、`orca-computer-use`、`orchestration` | 随 `Orca.app` 提供，由应用写入共享目录并随应用更新 |
+| `orca-cli`、`orchestration` | 随 `Orca.app` 提供，[浏览器路由](#computer-use) 由本地规则指定 |
 | `lh-eval` | LightHouser Eval 平台 CLI 的 skill，随 `lh-eval`（Homebrew `lighthouser-agent/tap`）提供，用 `lh-eval skill` 管理 |
 | `rex` | 存根，内容按次从 `rex` 命令读取；`rex skill setup` 同时为 Claude Code、Codex 安装会话启动钩子 |
 | `cchost` | 本人维护，源码在 iCloud Drive `Agent Skills/cchost`（不在本仓库、不由 `u` 更新） |
@@ -84,18 +83,17 @@ skill 统一放在共享目录 `~/.agents/skills`，每个 Agent 只从一处读
 | 插件 | 安装范围 | 说明 |
 | --- | --- | --- |
 | `mattpocock` | 全部四个 Agent | 只装稳定版（`skills/engineering/`、`skills/productivity/`，27 个 skill），全部从作者仓库安装（`claude-plugins-official` 中的版本固定在较早提交） |
-| `visual-explainer` | 全部四个 Agent | 将架构图、diff/plan 评审、数据表、幻灯片生成独立 HTML 页面；Pi 同时自带原生 `visual_explainer` 扩展工具与命令模板，Claude / Codex 同时带 10 个斜杠命令（`diff-review`、`plan-review` 等） |
 
 ### MCP Server
 
 | MCP | 安装范围 | 说明 |
 | --- | --- | --- |
-| `kami` | Claude Code、Codex、Antigravity CLI | stdio 本地服务（`~/.local/share/kami/venv/bin/python3 ~/.agents/skills/kami/scripts/mcp_server.py`），提供 `kami_templates` / `kami_doctor` / `kami_render` / `kami_check` / `kami_deliver` / `kami_screenshot`（Pi 无原生 MCP，直接调用该 venv Python 运行 `scripts/build.py`） |
-| `visual-explainer` | Claude Code、Codex、Antigravity CLI | stdio 本地服务（`/opt/homebrew/bin/node ~/.pi/agent/git/github.com/nicobailon/visual-explainer/plugins/visual-explainer/mcp/server.mjs`，复用 Pi 安装的依赖并随 `pi update --extensions` 更新），提供 `visual_explainer_prepare` / `visual_explainer_render_html` 与 10 个 Prompt 模板（Pi 已有原生 `visual_explainer` 扩展工具） |
+| `cua-driver` | 四个 Agent | [桌面 Computer Use](#computer-use) 默认服务 |
+| `kami` | Claude Code、Codex、Antigravity CLI | stdio 本地服务（`~/.local/share/kami/venv/bin/python3 ~/.agents/skills/kami/scripts/mcp_server.py`），提供 `kami_templates` / `kami_doctor` / `kami_render` / `kami_check` / `kami_deliver` / `kami_screenshot`（Pi 直接调用该 venv Python 运行 `scripts/build.py`） |
 
 ### Pi 扩展
 
-扩展装在 `~/.pi/agent/npm/`（Git 包在 `~/.pi/agent/git/`），条目在 `~/.pi/agent/settings.json` 的 `packages` 中，不带版本号。基础扩展的安装命令在 [new-machine.md](new-machine.md#3-安装插件)；`mattpocock`、`visual-explainer` 属于上面的插件。
+扩展装在 `~/.pi/agent/npm/`（Git 包在 `~/.pi/agent/git/`），条目在 `~/.pi/agent/settings.json` 的 `packages` 中，不带版本号。基础扩展的安装命令在 [new-machine.md](new-machine.md#3-安装插件)；`mattpocock` 属于上面的插件。
 
 | 包 | 作用 |
 | --- | --- |
@@ -119,7 +117,7 @@ skill 统一放在共享目录 `~/.agents/skills`，每个 Agent 只从一处读
 
 按「[配套 CLI 与应用](#配套-cli-与应用)」表的安装列执行，首次配置列交本人。
 
-**完成标准**：必装项 `lark-cli --version`、`agy-auth version` 可运行且 `command -v rex` 有输出；已选装的开发机工具（`aliyun version`、`aliyun plugin list` 含 `aliyun-cli-agentloop`、`tccli --version`、`thcli --version`、`bl --version`、`lh-eval --version`、`command -v ego-browser`）均可运行；本人已确认首次配置。
+**完成标准**：必装项 `lark-cli --version`、`agy-auth version` 可运行且 `command -v rex` 有输出，`ego-browser skill` 打印至 `end of guide`；已选装的开发机工具（`aliyun version`、`aliyun plugin list` 含 `aliyun-cli-agentloop`、`tccli --version`、`thcli --version`、`bl --version`、`lh-eval --version`）均可运行；本人已确认首次配置。
 
 ### 3. 安装 skill
 
@@ -128,10 +126,9 @@ skill 统一放在共享目录 `~/.agents/skills`，每个 Agent 只从一处读
 ```fish
 npx skills add tw93/kami -g -a claude-code -a codex -a pi -y
 npx skills add tw93/Waza -g -a claude-code -a codex -a pi -y
+npx skills add https://archify.si --skill archify --skill archify-pr -g -a claude-code -a codex -a pi -y
 source ~/dotfiles/fish/functions/u.fish
 __u_add_skill_families
-thcli +connect --target ~/.agents/skills
-__u_update_bailian_skills
 npx clawhub --workdir ~/.agents --dir skills install @tencent-adm/tencentcloud-api-skill
 lh-eval skill install
 rex skill setup
@@ -145,11 +142,12 @@ __u_sync_agy_skills
 **完成标准**：
 
 - 以上命令全部返回 0。
-- `npx skills ls -g` 不含 mattpocock 与 `bailian-*`；`bl skill list` 中 `bailian-*` 均为 `installed`。
+- `npx skills ls -g` 不含 mattpocock；`~/.agents/skills` 不含 `bailian-*` 与 `thcli-*`。
 - `~/.agents/skills/@tencent-adm/tencentcloud-api-skill/.clawhub/origin.json` 的 `ownerHandle` 为 `tencent-adm`。
+- `node ~/.agents/skills/archify/bin/archify.mjs doctor` 返回 0，输出 `Archify is ready.`。
 - `rex skill status` 中 Claude Code、Codex 的 skill 与 hook 均为 `current`。
 - 共享目录中除 Claude 插件自带 skill 外，每个 skill 在 `~/.claude/skills` 都有同名有效链接，无坏链接。
-- 私有目录符合「[skill 的位置](#skill-的位置)」：`~/.codex/skills`、`~/.pi/agent/skills` 无与共享 skill 同名的链接（两处 Codex 例外除外）；`~/.gemini/config/skills` 只含嵌套 skill 的有效链接（无嵌套 skill 时可不存在）；`~/.gemini/skills`、`~/.gemini/antigravity-cli/skills` 不存在或无重复 skill。
+- 私有目录符合「[skill 的位置](#skill-的位置)」：`~/.codex/skills`、`~/.pi/agent/skills` 无与共享 skill 同名的链接（上述 Codex 例外除外）；`~/.gemini/config/skills` 只含嵌套 skill 的有效链接（无嵌套 skill 时可不存在）；`~/.gemini/skills`、`~/.gemini/antigravity-cli/skills` 不存在或无重复 skill。
 
 ### 4. 安装插件
 
@@ -157,24 +155,16 @@ __u_sync_agy_skills
 # Claude Code
 claude plugin marketplace add mattpocock/skills
 claude plugin install mattpocock-skills@mattpocock
-claude plugin marketplace add nicobailon/visual-explainer
-claude plugin install visual-explainer@visual-explainer-marketplace
 
 # Codex
 codex plugin marketplace add mattpocock/skills
 codex plugin add mattpocock-skills@mattpocock
-codex plugin marketplace add nicobailon/visual-explainer
-codex plugin add visual-explainer@visual-explainer-marketplace
-# Codex 插件转换 10 个命令但不自动暴露插件根目录的 SKILL.md，补一条指向市场目录的软链
-ln -sfn ~/.codex/.tmp/marketplaces/visual-explainer-marketplace/plugins/visual-explainer ~/.codex/skills/visual-explainer
 
 # Pi
 pi install git:github.com/mattpocock/skills
-pi install git:github.com/nicobailon/visual-explainer
 
 # Antigravity CLI（自动转换 .claude-plugin/plugin.json，mattpocock 只装稳定 skill）
 agy plugin install https://github.com/mattpocock/skills
-agy plugin install https://github.com/nicobailon/visual-explainer
 
 # 重新同步 Claude skill 链接，清掉 Claude 插件自带的同名共享 skill 链接
 __u_sync_skills
@@ -191,11 +181,11 @@ Pi 会递归发现整个 mattpocock 仓库，装完后把 `~/.pi/agent/settings.
 
 **完成标准**：
 
-- `claude plugin list` 的 user 作用域（不含 `@builtin`）只有 `mattpocock-skills`、`visual-explainer`；`~/.claude/skills` 无这些插件自带 skill 的链接。
-- `codex plugin list` 中 `mattpocock-skills@mattpocock`、`visual-explainer@visual-explainer-marketplace` 为 `installed, enabled`，且 `codex debug prompt-input` 含 `visual-explainer`。
-- `pi list` 含 `git:github.com/mattpocock/skills (filtered)`、`git:github.com/nicobailon/visual-explainer`。
-- `agy plugin list --json` 含 `mattpocock-skills`、`visual-explainer`，均为 `enabled: true`。
-- `~/.claude/plugins/installed_plugins.json` 中 user 作用域插件的 `gitCommitSha` 等于 `~/.claude/plugins/marketplaces/<市场>` 的 `git rev-parse HEAD`；`mattpocock`、`visual-explainer` 的 `SKILL.md` 在四个 Agent 中无差异。
+- `claude plugin list` 的 user 作用域（不含 `@builtin`）只有 `mattpocock-skills`；`~/.claude/skills` 无该插件自带 skill 的链接。
+- `codex plugin list` 中 `mattpocock-skills@mattpocock` 为 `installed, enabled`。
+- `pi list` 含 `git:github.com/mattpocock/skills (filtered)`。
+- `agy plugin list --json` 含 `mattpocock-skills`，为 `enabled: true`。
+- `~/.claude/plugins/installed_plugins.json` 中 user 作用域插件的 `gitCommitSha` 等于 `~/.claude/plugins/marketplaces/<市场>` 的 `git rev-parse HEAD`；`mattpocock` 的 `SKILL.md` 在四个 Agent 中无差异。
 
 ### 5. 配置 Kami 渲染环境与 MCP
 
@@ -206,21 +196,40 @@ uv venv --python 3.13 ~/.local/share/kami/venv
 uv pip install --python ~/.local/share/kami/venv/bin/python3 weasyprint pypdf PyMuPDF python-pptx Pygments
 bash ~/.agents/skills/kami/scripts/ensure-fonts.sh
 
-# MCP Server（visual-explainer 复用第 4 步 Pi 安装的依赖）
+# MCP Server
 claude mcp add -s user kami -- "$HOME/.local/share/kami/venv/bin/python3" "$HOME/.agents/skills/kami/scripts/mcp_server.py"
 codex mcp add kami -- "$HOME/.local/share/kami/venv/bin/python3" "$HOME/.agents/skills/kami/scripts/mcp_server.py"
 agy mcp add kami "$HOME/.local/share/kami/venv/bin/python3" "$HOME/.agents/skills/kami/scripts/mcp_server.py"
-
-set -l ve_mcp "$HOME/.pi/agent/git/github.com/nicobailon/visual-explainer/plugins/visual-explainer/mcp/server.mjs"
-claude mcp add -s user visual-explainer -- /opt/homebrew/bin/node $ve_mcp
-codex mcp add visual-explainer -- /opt/homebrew/bin/node $ve_mcp
-agy mcp add visual-explainer /opt/homebrew/bin/node $ve_mcp
 ```
 
 **完成标准**：
 
 - `~/.local/share/kami/venv/bin/python3 ~/.agents/skills/kami/scripts/build.py --doctor` 返回 0，输出 `OK: core render and visual verification ready`，且 `TsangerJinKai02` 与 `Source Han Serif KR` 为 `OK`。
-- `claude mcp list`、`codex mcp list`、`agy mcp list` 均含 `kami` 与 `visual-explainer` 且可用。
+- `claude mcp list`、`codex mcp list`、`agy mcp list` 均含 `kami` 且可用。
+
+#### Computer Use
+
+核对 [官方安装脚本](https://cua.ai/driver/install.sh) 及同目录的 `_install-rust.sh`、`_install-common.sh`，在空目录下载这三个文件。按 [stdio 接入说明](https://cua.ai/docs/cua-driver/guides/connect-your-agent) 分别注册用户级服务。
+
+```fish
+/bin/bash install.sh --channel stable --no-connect --no-test --no-modify-path
+cua-driver telemetry disable
+claude mcp add -s user cua-driver -- "$HOME/.local/bin/cua-driver" mcp
+codex mcp add cua-driver -- "$HOME/.local/bin/cua-driver" mcp
+agy mcp add cua-driver "$HOME/.local/bin/cua-driver" mcp
+pi mcp add cua-driver -- "$HOME/.local/bin/cua-driver" mcp
+```
+
+在 [全局指令](#全局指令的位置) 中指定四个 Agent 的路由。
+
+- 浏览器操作统一用 Ego Lite（`ego-browser`）。先读同名 skill 并执行 `ego-browser skill`，按当前指南操作。不可用时报告阻碍，禁止回退到 Orca、Cua Driver 或其他浏览器工具。
+- 桌面应用默认用 `cua-driver`，禁用 `orca computer` 与 `orca-computer-use`。
+
+在 Orca「设置 → 浏览器与电脑操控」关闭「启用智能体浏览器使用」，重新打开设置确认开关关闭。Orca 只安装 `orca skills install --skill orca-cli --skill orchestration`，避免 `--all`。用 `orca skills update --skill orca-computer-use --dry-run` 确认跳过未安装项。
+
+从 `~/.agents/skills/orca-cli/SKILL.md` 的 `description` 删除内置浏览器用途和网页测试触发词，保留其余用途与加载命令。用 `orca skills update --skill orca-cli --dry-run` 确认跳过本地修改。`--force` 会覆盖本地入口。应用内置的浏览器命令仍在，`orca skills get orca-cli` 按应用版本提供指南。
+
+**完成标准**：`claude mcp get cua-driver` 与 `pi mcp list` 显示已连接，`codex mcp get cua-driver` 和 `agy mcp list` 显示启用。连接后运行 `cua-driver call check_permissions '{"prompt":false}'`，确认来源是 driver-daemon 且两项授权均为 true。缺权限时由本人运行 `cua-driver permissions grant`，按提示为 Cua Driver 开启辅助功能和屏幕录制。用 `cua-driver call get_screen_size '{}'` 验证只读调用。
 
 ### 6. 配置 Waza 全局规则（可选）
 
@@ -249,7 +258,6 @@ rm -f $script
 定义在 [fish/functions/u.fish](../fish/functions/u.fish)，部署与 `u` 更新共用。冲突（同名目录、指向别处的链接、坏链接）一律报错并返回失败、不覆盖，交本人确认。
 
 - **`__u_add_skill_families`**：按上游 `--list` 重装飞书整组（有 `aliyun` 时含 `alibabacloud-cli-guidance` 与 AgentLoop 整组），以补齐新增 skill；输出仅在失败时显示。
-- **`__u_update_bailian_skills`**：运行 `bl skill init` 重装全部 `bailian-*`（`bl skill update` 不修复本地改过的文件，所以用 `init`），再清理 `~/.gemini/skills` 与 `~/.gemini/antigravity-cli/skills` 中指向 `~/.bailian/skills` 的链接。
 - **`__u_prune_duplicate_skill_links`**：在 `~/.pi/agent/skills`、`~/.gemini/skills`、`~/.gemini/antigravity-cli/skills`、`~/.gemini/config/skills` 中删除与共享目录顶层 skill 同名的符号链接；实体目录与嵌套 skill 的链接保留，目录清空后一并删除。
 - **`__u_sanitize_skills`**：扫描 `~/.agents/skills`、`~/.pi/agent/skills`、`~/.claude/skills` 中 `$HOME` 内的 `SKILL.md`（区分大小写、按真实路径去重，跳过 `$HOME` 外文件），用系统 `ruby` 将导致 YAML 解析失败或非字符串的 `description` 改为 JSON 引号串，并将超过 1024 UTF-16 码元的 `description` 截断加 `…`，消除 Pi 启动警告。
 - **`__u_sync_skills`**：递归查找共享目录的 `SKILL.md`（含 `@tencent-adm/...` 等作用域目录），在 `~/.claude/skills` 建同名链接；已有正确链接不动，目标固定为默认目录，不受继承的 `CLAUDE_CONFIG_DIR` 影响。跳过并删除 user 作用域 Claude 插件自带 skill 的链接。

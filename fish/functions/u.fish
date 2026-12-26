@@ -415,29 +415,7 @@ function __u_add_skill_families
     __u_quiet npx -y skills add $repo --skill alibabacloud-cli-guidance $agentloop --full-depth $opts </dev/null
 end
 
-# `bl skill init` also links into ~/.gemini/skills and ~/.gemini/antigravity-cli/skills;
-# Antigravity already reads ~/.agents/skills, so drop those duplicate links.
-function __u_update_bailian_skills
-    bl skill init --quiet; or return
-    set -l bailian_dir "$HOME/.bailian/skills"
-    set -l bailian_root (path resolve "$bailian_dir")
-    for dir in "$HOME/.gemini/skills" "$HOME/.gemini/antigravity-cli/skills"
-        test -d "$dir"; or continue
-        for entry in "$dir"/*
-            test -L "$entry"; or continue
-            set -l resolved (path resolve "$entry")
-            set -l raw (readlink "$entry")
-            if string match -q -- "$bailian_root/*" "$resolved"
-                or string match -q -- "$bailian_dir/*" "$raw"
-                rm "$entry"; or return
-            end
-        end
-        rmdir "$dir" 2>/dev/null
-    end
-    return 0
-end
-
-# Installers (bl, Orca, ego lite) link shared skills into agent-private dirs;
+# Installers (Orca, ego lite) link shared skills into agent-private dirs;
 # those agents already read ~/.agents/skills, so drop links named like a top-level shared skill.
 function __u_prune_duplicate_skill_links
     set -l shared "$HOME/.agents/skills"
@@ -533,6 +511,12 @@ function u --description "Update global tools, applications and plugins"
     # (Antigravity CLI scans one level deep, so deeper scoped skills are symlinked into ~/.gemini/config/skills),
     # and Claude Code reads per-skill symlinks in ~/.claude/skills.
     __u_section "Agent skills & plugins"
+    if __u_has cua-driver
+        set -lx CUA_DRIVER_NO_CONNECT 1
+        set -lx CUA_DRIVER_NO_TEST 1
+        set -lx CUA_DRIVER_RS_NO_MODIFY_PATH 1
+        __u_run "Cua Driver updated" cua-driver update --apply </dev/null
+    end
     if test -d $shared
         if __u_has npx
             __u_run "Shared skills updated" __u_update_skills
@@ -540,9 +524,6 @@ function u --description "Update global tools, applications and plugins"
             # tcapi is published only on ClawHub and drives tccli; --force replaces locally edited files.
             __u_has tccli; and __u_run "ClawHub skills updated" npx -y clawhub --workdir $HOME/.agents --dir skills --no-input update --all --force
         end
-        __u_has thcli; and __u_run "TokenHub skills updated" thcli +connect --target $shared </dev/null
-        # init, not update: update leaves locally edited files as they are
-        __u_has bl; and __u_run "Bailian skills updated" __u_update_bailian_skills
         # The skill text follows the rex CLI; setup only refreshes the stub and session hooks.
         __u_has rex; and __u_run "Rex agent setup refreshed" rex skill setup </dev/null
         __u_run "Duplicate skill links pruned" __u_prune_duplicate_skill_links

@@ -376,42 +376,6 @@ class SkillSanitizeTests(unittest.TestCase):
         self.assertEqual(self.parse_json_description(manifest), "Runs jobs: fast")
 
 
-class BailianSkillUpdateTests(unittest.TestCase):
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="bailian skills 'quoted' ")
-        self.addCleanup(self.temp.cleanup)
-        self.home = Path(self.temp.name).resolve()
-        self.env = {**os.environ, "HOME": str(self.home), "UPDATE": str(UPDATE)}
-
-    def test_prunes_only_bailian_links_from_gemini_dirs(self):
-        bailian = self.home / ".bailian/skills/bailian-cli"
-        bailian.mkdir(parents=True)
-        (bailian / "SKILL.md").write_text("---\nname: bailian-cli\ndescription: Test\n---\n")
-
-        gemini_skills = self.home / ".gemini/skills"
-        agy_cli_skills = self.home / ".gemini/antigravity-cli/skills"
-        codex_skills = self.home / ".codex/skills"
-        for d in (gemini_skills, agy_cli_skills, codex_skills):
-            d.mkdir(parents=True)
-            (d / "bailian-cli").symlink_to(bailian)
-        (gemini_skills / "bailian-gone").symlink_to(self.home / ".bailian/skills/bailian-gone")
-
-        keep = agy_cli_skills / "custom-skill"
-        keep.mkdir()
-        (keep / "SKILL.md").write_text("keep")
-
-        result = subprocess.run(
-            ["fish", "--no-config", "-c", 'source "$UPDATE"; function bl; echo "BL $argv"; end; __u_update_bailian_skills'],
-            env=self.env, capture_output=True, text=True,
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(result.stdout.strip(), "BL skill init --quiet")
-        self.assertFalse(gemini_skills.exists())
-        self.assertFalse((agy_cli_skills / "bailian-cli").exists())
-        self.assertTrue((keep / "SKILL.md").exists())
-        self.assertTrue((codex_skills / "bailian-cli").is_symlink())
-
-
 class PruneDuplicateSkillLinksTests(unittest.TestCase):
     def test_prunes_links_named_like_top_level_shared_skills(self):
         temp = tempfile.TemporaryDirectory(prefix="prune links 'quoted' ")
